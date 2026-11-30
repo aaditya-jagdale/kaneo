@@ -1,18 +1,19 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import db, { schema } from "../database";
 import type { DbOrTx } from "./db-or-tx";
 
 export async function clearMemberProjectAccess(
   workspaceId: string,
-  userId: string,
+  userId: string | string[],
   database: DbOrTx = db,
 ): Promise<void> {
+  const userIds = typeof userId === "string" ? [userId] : userId;
   await database
     .delete(schema.workspaceMemberProjectTable)
     .where(
       and(
         eq(schema.workspaceMemberProjectTable.workspaceId, workspaceId),
-        eq(schema.workspaceMemberProjectTable.userId, userId),
+        inArray(schema.workspaceMemberProjectTable.userId, userIds),
       ),
     );
   await database
@@ -20,7 +21,7 @@ export async function clearMemberProjectAccess(
     .where(
       and(
         eq(schema.workspaceMemberAccessTable.workspaceId, workspaceId),
-        eq(schema.workspaceMemberAccessTable.userId, userId),
+        inArray(schema.workspaceMemberAccessTable.userId, userIds),
       ),
     );
 }

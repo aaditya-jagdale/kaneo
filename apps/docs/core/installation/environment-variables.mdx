@@ -279,3 +279,15 @@ The browser reads `VITE_SENTRY_DSN` when it is built. The current web container 
 ## Cloud mode
 
 `KANEO_CLOUD=true` enables hosted-service behavior, including cloud billing and additional signup and invitation restrictions. Leave it unset for a normal self-hosted instance. CAPTCHA is controlled by `TURNSTILE_SECRET_KEY` independently of this flag.
+
+## Microsoft Entra member import
+
+Set these variables on the API server to enable direct provisioning from Microsoft Entra ID. Grant the app registration the [Microsoft Graph `User.Read.All` application permission](https://learn.microsoft.com/en-us/graph/api/user-list?view=graph-rest-1.0) and give it admin consent.
+
+| Variable | Description |
+| --- | --- |
+| `ENTRA_TENANT_ID` | Directory (tenant) ID. |
+| `ENTRA_CLIENT_ID` | Application (client) ID. |
+| `ENTRA_CLIENT_SECRET` | Client secret value. |
+
+On the workspace Members page, **Import all members** adds directory users as workspace members with access to all or selected projects. The caller needs permission to create instance users and invite people to the workspace. Kaneo leaves existing memberships unchanged and skips directory entries without a usable email or whose email conflicts with an existing account. Import cancels pending invitations for newly added members and sends no emails. Users sign in through the instance's configured sign-in methods.

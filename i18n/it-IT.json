@@ -4235,6 +4235,18 @@
 			"updateSuccess": "Project access updated",
 			"archived": "Archived",
 			"allProjectsUnavailable": "Your own access is limited, so you can only give access to selected projects."
+		},
+		"importMembers": {
+			"description": "Add members from Microsoft Entra ID and choose which projects they can access.",
+			"error": "Could not import members from Microsoft Entra ID",
+			"importing": "Importing members…",
+			"skipped_many": "{{count}} directory users were skipped because their emails could not be matched safely.",
+			"skipped_one": "{{count}} directory user was skipped because their email could not be matched safely.",
+			"skipped_other": "{{count}} directory users were skipped because their emails could not be matched safely.",
+			"success_many": "{{count}} members have been added",
+			"success_one": "{{count}} member has been added",
+			"success_other": "{{count}} members have been added",
+			"title": "Import all members"
 		}
 	},
 	"publicProject": {

@@ -3,6 +3,7 @@ import { authClient } from "@/lib/auth-client";
 
 type GetWorkspaceUsersRequest = {
   workspaceId?: string;
+  all?: boolean;
   limit?: number;
   offset?: number;
   sortBy?: string;
@@ -14,6 +15,7 @@ type GetWorkspaceUsersRequest = {
 
 function useGetWorkspaceUsers({
   workspaceId,
+  all = false,
   limit,
   offset,
   sortBy,
@@ -33,20 +35,31 @@ function useGetWorkspaceUsers({
       filterField,
       filterOperator,
       filterValue,
+      all,
     ],
     enabled: !!workspaceId,
     queryFn: async () => {
-      const { data, error } = await authClient.organization.listMembers({
-        query: {
-          organizationId: workspaceId,
-        },
-      });
+      const members = [];
+      let pageOffset = 0;
+      let total = 0;
+      do {
+        const { data, error } = await authClient.organization.listMembers({
+          query: {
+            organizationId: workspaceId,
+            ...(all && { limit: 500, offset: pageOffset, sortBy: "id" }),
+          },
+        });
 
-      if (error) {
-        throw new Error(error.message || "Failed to get workspace users");
-      }
+        if (error) {
+          throw new Error(error.message || "Failed to get workspace users");
+        }
 
-      return data.members;
+        if (data.members.length === 0) break;
+        members.push(...data.members);
+        pageOffset = members.length;
+        total = data.total;
+      } while (all && pageOffset < total);
+      return members;
     },
   });
 }

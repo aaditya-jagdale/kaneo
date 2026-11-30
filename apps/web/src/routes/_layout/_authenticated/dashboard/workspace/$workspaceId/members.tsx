@@ -4,10 +4,13 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import WorkspaceLayout from "@/components/common/workspace-layout";
 import PageTitle from "@/components/page-title";
+import ImportEntraMembersDialog from "@/components/team/import-entra-members-dialog";
 import InviteTeamMemberModal from "@/components/team/invite-team-member-modal";
 import MembersTable from "@/components/team/members-table";
 import { Button } from "@/components/ui/button";
-import useGetFullWorkspace from "@/hooks/queries/workspace/use-get-full-workspace";
+import useAdminAccess from "@/hooks/queries/admin/use-admin-access";
+import useGetWorkspaceInvites from "@/hooks/queries/workspace-users/use-get-workspace-invites";
+import useGetWorkspaceUsers from "@/hooks/queries/workspace-users/use-get-workspace-users";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 
 export const Route = createFileRoute(
@@ -19,8 +22,10 @@ export const Route = createFileRoute(
 function RouteComponent() {
   const { t } = useTranslation();
   const { workspaceId } = Route.useParams();
-  const { data: workspace } = useGetFullWorkspace({ workspaceId });
+  const { data: users } = useGetWorkspaceUsers({ workspaceId, all: true });
+  const { data: invitations } = useGetWorkspaceInvites({ workspaceId });
   const { canInviteUsers } = useWorkspacePermission();
+  const { can } = useAdminAccess();
   const canInvite = Boolean(canInviteUsers());
   const [isInviteOpen, setIsInviteOpen] = useState(false);
 
@@ -31,22 +36,30 @@ function RouteComponent() {
         title={t("team:members.pageTitle")}
         headerActions={
           canInvite ? (
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => setIsInviteOpen(true)}
-              className="gap-1"
-            >
-              <UserPlus className="w-3 h-3" />
-              {t("team:members.inviteMember")}
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => setIsInviteOpen(true)}
+                className="gap-1"
+              >
+                <UserPlus className="w-3 h-3" />
+                {t("team:members.inviteMember")}
+              </Button>
+              {can("users:create") ? (
+                <ImportEntraMembersDialog
+                  key={workspaceId}
+                  workspaceId={workspaceId}
+                />
+              ) : null}
+            </>
           ) : null
         }
       >
         <MembersTable
           workspaceId={workspaceId}
-          users={workspace?.members ?? []}
-          invitations={workspace?.invitations ?? []}
+          users={users ?? []}
+          invitations={invitations ?? []}
         />
 
         <InviteTeamMemberModal

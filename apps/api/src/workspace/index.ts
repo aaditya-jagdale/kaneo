@@ -1,9 +1,12 @@
+import { adminAuditRequest } from "../admin/audit/admin-audit-request";
+import { requireInstancePermission } from "../admin/roles/require-instance-permission";
 import {
   apiRouter,
   type BaseVariables,
   createRoute,
   errorResponse,
   jsonResponse,
+  z,
 } from "../openapi";
 import { listWorkspaceProjectAccess } from "../project-access/list-workspace-project-access";
 import {
@@ -11,11 +14,13 @@ import {
   requireWorkspacePermission,
   workspacePermissionChecker,
 } from "../utils/require-workspace-permission";
+import { requireUserSession } from "../utils/require-user-session";
 import { workspaceAccess } from "../utils/workspace-access-middleware";
 import getMyCapabilitiesCtrl from "./controllers/get-my-capabilities";
 import getMyProjectAccessCtrl from "./controllers/get-my-project-access";
 import getWorkspaceCtrl from "./controllers/get-workspace";
 import getWorkspaceMembersCtrl from "./controllers/get-workspace-members";
+import { importEntraMembers } from "./controllers/import-entra-members";
 import listWorkspacesCtrl from "./controllers/list-workspaces";
 import updateMemberProjectAccessCtrl from "./controllers/update-member-project-access";
 import {
@@ -88,6 +93,66 @@ const getWorkspaceMembersRoute = createRoute({
     404: errorResponse(
       "Workspace not found, or project not found in this workspace",
     ),
+  },
+});
+
+const importEntraMembersRoute = createRoute({
+  method: "post",
+  operationId: "importEntraMembers",
+  path: "/{workspaceId}/members/import-entra",
+  tags: ["Workspaces"],
+  summary: "Import Microsoft Entra directory users",
+  description:
+    "Add directory users directly as workspace members with the specified project access. Existing members are left alone. Requires a user session, users:create instance permission, and invitation:create workspace permission.",
+  middleware: [
+    requireUserSession,
+    workspaceAccess.fromParam("workspaceId"),
+    requireWorkspacePermission({ invitation: ["create"] }),
+    requireInstancePermission("users:create"),
+  ] as const,
+  request: {
+    params: workspaceIdParam,
+    body: {
+      required: true,
+      content: {
+        "application/json": {
+          schema: z.discriminatedUnion("projectAccess", [
+            z.object({
+              projectAccess: z.literal("all"),
+              projectIds: z.array(z.string()).default([]),
+            }),
+            z.object({
+              projectAccess: z.literal("selected"),
+              projectIds: z.array(z.string().min(1)).min(1),
+            }),
+          ]),
+        },
+      },
+    },
+  },
+  responses: {
+    200: jsonResponse(
+      "Import result",
+      z.object({
+        added: z.number().int().nonnegative(),
+        skipped: z
+          .number()
+          .int()
+          .nonnegative()
+          .describe(
+            "Directory users without a usable, unambiguous account email or with an unverified existing Kaneo account",
+          ),
+      }),
+    ),
+    400: errorResponse(
+      "Invalid body or a project does not belong to this workspace",
+    ),
+    403: errorResponse(
+      "Missing permissions or the caller cannot grant the requested project access",
+    ),
+    404: errorResponse("Workspace not found"),
+    502: errorResponse("Microsoft Entra directory could not be read"),
+    503: errorResponse("Microsoft Entra member import is not configured"),
   },
 });
 
@@ -199,6 +264,19 @@ const workspace = apiRouter<BaseVariables & { workspaceId: string }>()
         userId: c.get("userId"),
         projectId: c.req.valid("query").projectId,
       }),
+      200,
+    ),
+  )
+  .openapi(importEntraMembersRoute, async (c) =>
+    c.json(
+      await importEntraMembers(
+        {
+          workspaceId: c.get("workspaceId"),
+          actorId: c.get("userId"),
+          ...c.req.valid("json"),
+        },
+        adminAuditRequest(c),
+      ),
       200,
     ),
   )

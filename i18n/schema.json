@@ -14494,6 +14494,61 @@
 						"copyFailed"
 					]
 				},
+				"importMembers": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"title": {
+							"type": "string"
+						},
+						"description": {
+							"type": "string"
+						},
+						"importing": {
+							"type": "string"
+						},
+						"success_one": {
+							"type": "string"
+						},
+						"success_zero": {
+							"type": "string"
+						},
+						"success_two": {
+							"type": "string"
+						},
+						"success_few": {
+							"type": "string"
+						},
+						"success_many": {
+							"type": "string"
+						},
+						"success_other": {
+							"type": "string"
+						},
+						"skipped_one": {
+							"type": "string"
+						},
+						"skipped_zero": {
+							"type": "string"
+						},
+						"skipped_two": {
+							"type": "string"
+						},
+						"skipped_few": {
+							"type": "string"
+						},
+						"skipped_many": {
+							"type": "string"
+						},
+						"skipped_other": {
+							"type": "string"
+						},
+						"error": {
+							"type": "string"
+						}
+					},
+					"required": ["title", "description", "importing", "error"]
+				},
 				"inviteModal": {
 					"type": "object",
 					"additionalProperties": false,
@@ -14740,6 +14795,7 @@
 				"roles",
 				"members",
 				"invitations",
+				"importMembers",
 				"inviteModal",
 				"membersTable",
 				"projectAccess"
