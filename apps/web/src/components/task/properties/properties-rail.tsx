@@ -7,6 +7,7 @@ import { formatDateShort } from "@/lib/format";
 import { getPriorityLabel } from "@/lib/i18n/domain";
 import { getPriorityIcon } from "@/lib/priority";
 import { TaskCustomFieldRows } from "../custom-fields/task-custom-field-rows";
+import { TaskDevelopment } from "../development/task-development";
 import TaskAssigneePopover from "../task-assignee-popover";
 import TaskDueDatePopover from "../task-due-date-popover";
 import TaskLabelsPopover from "../task-labels-popover";
@@ -173,6 +174,13 @@ export function PropertiesRail({
           )}
         </PropertyRow>
       </div>
+
+      <TaskDevelopment
+        taskId={taskId}
+        projectId={projectId}
+        workspaceId={workspaceId}
+        className="border-border border-t pt-3.5"
+      />
 
       <TaskCustomFieldRows taskId={taskId} projectId={projectId} />
     </aside>

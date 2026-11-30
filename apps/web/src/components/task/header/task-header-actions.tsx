@@ -1,5 +1,5 @@
 import type { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
-import { GitBranch, Link2 } from "lucide-react";
+import { Link2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { HeaderIconButton } from "./header-icon-button";
 import { TaskMoreMenu } from "./task-more-menu";
@@ -30,14 +30,6 @@ export function TaskHeaderActions({
         className="max-sm:hidden"
       >
         <Link2 />
-      </HeaderIconButton>
-      <HeaderIconButton
-        label={t("tasks:properties.copyTaskBranch")}
-        shortcutId="copyBranchName"
-        onClick={actions.copyBranch}
-        className="max-sm:hidden"
-      >
-        <GitBranch />
       </HeaderIconButton>
       <TaskMoreMenu actions={actions} deleteHandle={deleteHandle} />
     </div>

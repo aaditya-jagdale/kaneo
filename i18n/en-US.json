@@ -3700,6 +3700,13 @@
 			"addTask": "Add task",
 			"automaticallySortedHint": "Automatically sorted by {{sort}}"
 		},
+		"development": {
+			"title": "Development",
+			"noPullRequest": "No PR",
+			"notLinked": "Not linked",
+			"empty": "No branches or pull requests linked yet.",
+			"loadError": "Could not load development links."
+		},
 		"pr": {
 			"merged": "Merged",
 			"draft": "Draft",

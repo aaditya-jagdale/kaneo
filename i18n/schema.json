@@ -13086,6 +13086,34 @@
 					},
 					"required": ["addTask", "automaticallySortedHint"]
 				},
+				"development": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"title": {
+							"type": "string"
+						},
+						"noPullRequest": {
+							"type": "string"
+						},
+						"notLinked": {
+							"type": "string"
+						},
+						"empty": {
+							"type": "string"
+						},
+						"loadError": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"title",
+						"noPullRequest",
+						"notLinked",
+						"empty",
+						"loadError"
+					]
+				},
 				"pr": {
 					"type": "object",
 					"additionalProperties": false,
@@ -13771,6 +13799,7 @@
 				"archive",
 				"listView",
 				"kanban",
+				"development",
 				"pr",
 				"assignee",
 				"dueDate",

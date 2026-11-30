@@ -50,7 +50,11 @@ export function TaskMoreMenu({ actions, deleteHandle }: TaskMoreMenuProps) {
           <LinkIcon />
           {t("tasks:properties.copyTaskLink")}
         </MenuItem>
-        <MenuItem onClick={actions.copyBranch} className="sm:hidden">
+        <MenuItem
+          onClick={actions.copyBranch}
+          className="lg:hidden"
+          disabled={!actions.branchName}
+        >
           <GitBranchIcon />
           {t("tasks:properties.copyTaskBranch")}
         </MenuItem>

@@ -9,6 +9,7 @@ import useGetTask from "@/hooks/queries/task/use-get-task";
 import useGetTaskRelations from "@/hooks/queries/task-relation/use-get-task-relations";
 import { cn } from "@/lib/cn";
 import type { ExternalLink } from "@/types/external-link";
+import { TaskDevelopment } from "./development/task-development";
 import { TaskActivity } from "./task-activity";
 import TaskDescription from "./task-description";
 import TaskRelations from "./task-relations";
@@ -102,6 +103,14 @@ export default function TaskDetailsContent({
           workspaceId={workspaceId}
         />
         <TaskTimeTracking key={taskId} taskId={taskId} />
+        {task && (
+          <TaskDevelopment
+            taskId={taskId}
+            projectId={projectId}
+            workspaceId={workspaceId}
+            className="lg:hidden"
+          />
+        )}
         <ExternalLinksAccordion
           taskId={taskId}
           externalLinks={externalLinks as ExternalLink[]}

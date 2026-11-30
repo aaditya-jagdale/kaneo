@@ -236,6 +236,9 @@ vi.mock("@/components/task/task-shortcuts", () => ({
 vi.mock("@/components/task/task-delete-dialog", () => ({
   default: () => null,
 }));
+vi.mock("@/components/task/development/task-development", () => ({
+  TaskDevelopment: () => null,
+}));
 vi.mock("@/components/task/header/task-header-actions", () => ({
   TaskHeaderActions: () => null,
 }));

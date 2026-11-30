@@ -4113,6 +4113,13 @@
 			"saveError": "Could not save this document. Your edits are still here.",
 			"unsaved": "Unsaved changes",
 			"untitled": "Untitled.md"
+		},
+		"development": {
+			"empty": "No branches or pull requests linked yet.",
+			"loadError": "Could not load development links.",
+			"noPullRequest": "No PR",
+			"notLinked": "Not linked",
+			"title": "Development"
 		}
 	},
 	"invitations": {
