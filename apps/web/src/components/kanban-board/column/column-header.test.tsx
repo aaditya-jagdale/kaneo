@@ -73,3 +73,22 @@ it("prevents archive confirmation while the board is partial and uses the comple
   expect(m.mutate).toHaveBeenCalledTimes(2);
   expect(m.setProject).toHaveBeenCalledOnce();
 });
+
+it("updates and resets the column icon color", () => {
+  const column = {
+    id: "review",
+    slug: "review",
+    name: "Review",
+    icon: "CircleDot",
+    color: "red",
+    isFinal: false,
+    tasks: [],
+  } as unknown as ProjectWithTasks["columns"][number];
+  const { container, rerender } = render(<ColumnHeader column={column} />);
+  const icon = () => container.querySelector(".lucide-circle-dot");
+  expect(icon()).toHaveAttribute("style", "color: var(--color-red-600);");
+  rerender(<ColumnHeader column={{ ...column, color: "blue" }} />);
+  expect(icon()).toHaveAttribute("style", "color: var(--color-blue-600);");
+  rerender(<ColumnHeader column={{ ...column, color: null }} />);
+  expect(icon()?.getAttribute("style") ?? "").toBe("");
+});

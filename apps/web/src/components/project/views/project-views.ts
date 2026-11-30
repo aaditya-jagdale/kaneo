@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   CalendarDays,
+  Files,
   ChartGantt,
   Rows3,
   SquareKanban,
@@ -8,11 +9,23 @@ import {
 } from "lucide-react";
 import type { TaskLayout } from "@/store/user-preferences";
 
-export type ProjectView = "board" | "list" | "backlog" | "calendar" | "gantt";
+export type ProjectView =
+  | "board"
+  | "list"
+  | "backlog"
+  | "calendar"
+  | "gantt"
+  | "documents";
 
-export type ProjectRoute = "board" | "backlog" | "calendar" | "gantt";
+export type ProjectRoute =
+  | "board"
+  | "backlog"
+  | "calendar"
+  | "gantt"
+  | "documents";
 
 export const PROJECT_ROUTE_PATHS = {
+  documents: "/dashboard/workspace/$workspaceId/project/$projectId/documents",
   board: "/dashboard/workspace/$workspaceId/project/$projectId/board",
   backlog: "/dashboard/workspace/$workspaceId/project/$projectId/backlog",
   calendar: "/dashboard/workspace/$workspaceId/project/$projectId/calendar",
@@ -24,6 +37,7 @@ export const PROJECT_VIEWS: ReadonlyArray<{
   labelKey: string;
   icon: LucideIcon;
 }> = [
+  { id: "documents", labelKey: "tasks:documents.title", icon: Files },
   {
     id: "board",
     labelKey: "tasks:view.board",
@@ -63,7 +77,7 @@ export function resolveProjectView(
 }
 
 export const TASK_LAYOUTS = PROJECT_VIEWS.filter(
-  (view) => view.id !== "backlog",
+  (view) => view.id !== "backlog" && view.id !== "documents",
 );
 
 export function tasksViewFor(

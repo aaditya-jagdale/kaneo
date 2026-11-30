@@ -141,3 +141,33 @@ describe("ListView focus", () => {
     ).toBeInTheDocument();
   });
 });
+
+it("updates and resets the list column icon color", () => {
+  const colored = {
+    ...project,
+    columns: [{ ...project.columns[0], icon: "CircleDot", color: "red" }],
+  };
+  const { container, rerender } = render(<ListView project={colored} />, {
+    wrapper: Providers,
+  });
+  const icon = () => container.querySelector(".lucide-circle-dot");
+  expect(icon()).toHaveAttribute("style", "color: var(--color-red-600);");
+  rerender(
+    <ListView
+      project={{
+        ...colored,
+        columns: [{ ...colored.columns[0], color: "blue" }],
+      }}
+    />,
+  );
+  expect(icon()).toHaveAttribute("style", "color: var(--color-blue-600);");
+  rerender(
+    <ListView
+      project={{
+        ...colored,
+        columns: [{ ...colored.columns[0], color: null }],
+      }}
+    />,
+  );
+  expect(icon()?.getAttribute("style") ?? "").toBe("");
+});

@@ -1,3 +1,4 @@
+import { projectDocuments } from "./documents";
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { requireWorkspaceEntitlement } from "../billing/controllers/require-entitlement";
@@ -403,6 +404,7 @@ const deleteProjectBackgroundRoute = createRoute({
 });
 
 const project = apiRouter<BaseVariables & { workspaceId: string }>()
+  .route("/", projectDocuments)
   .openapi(moveProjectRoute, async (c) => {
     const { id } = c.req.valid("param");
     const { workspaceId: targetWorkspaceId } = c.req.valid("json");

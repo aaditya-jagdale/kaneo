@@ -50,6 +50,7 @@ it("cancels unknown project settings reads when membership is revoked", async ()
     "gitlab-projects",
     "calendar-feeds",
     "columns",
+    "project-documents",
     "workflow-rules",
     "custom-fields",
   ]) {

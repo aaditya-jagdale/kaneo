@@ -5,7 +5,11 @@ import { ColumnIconPicker } from "@/components/project/columns/column-icon-picke
 import { getColumnIcon } from "@/lib/column";
 
 type AddColumnRowProps = {
-  onCreate: (column: { name: string; icon: string }) => Promise<boolean>;
+  onCreate: (column: {
+    name: string;
+    icon: string;
+    color?: string;
+  }) => Promise<boolean>;
 };
 
 const DEFAULT_ICON = "Circle";
@@ -14,6 +18,7 @@ export function AddColumnRow({ onCreate }: AddColumnRowProps) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
+  const [color, setColor] = useState<string | null>(null);
   const [icon, setIcon] = useState(DEFAULT_ICON);
   const [saving, setSaving] = useState(false);
   const pickerOpen = useRef(false);
@@ -23,6 +28,7 @@ export function AddColumnRow({ onCreate }: AddColumnRowProps) {
     setEditing(false);
     setName("");
     setIcon(DEFAULT_ICON);
+    setColor(null);
   };
 
   const submit = async () => {
@@ -30,11 +36,16 @@ export function AddColumnRow({ onCreate }: AddColumnRowProps) {
     if (!trimmed || saving) return;
 
     setSaving(true);
-    const created = await onCreate({ name: trimmed, icon });
+    const created = await onCreate({
+      name: trimmed,
+      icon,
+      color: color ?? undefined,
+    });
     setSaving(false);
     if (created) {
       setName("");
       setIcon(DEFAULT_ICON);
+      setColor(null);
     }
     inputRef.current?.focus();
   };
@@ -79,12 +90,14 @@ export function AddColumnRow({ onCreate }: AddColumnRowProps) {
         selected={icon}
         label={t("settings:columnEditor.pickIconTitle")}
         onSelect={setIcon}
+        color={color}
+        onChangeColor={setColor}
         onOpenChange={(open) => {
           pickerOpen.current = open;
           if (!open) inputRef.current?.focus();
         }}
       >
-        {getColumnIcon("", false, icon)}
+        {getColumnIcon("", false, icon, color)}
       </ColumnIconPicker>
       <input
         ref={inputRef}

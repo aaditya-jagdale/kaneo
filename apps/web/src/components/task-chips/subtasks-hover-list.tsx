@@ -1,3 +1,5 @@
+import { useQueries } from "@tanstack/react-query";
+import getColumns from "@/fetchers/column/get-columns";
 import { useTranslation } from "react-i18next";
 import { AssigneeAvatar } from "@/components/task/properties/assignee-avatar";
 import { useProjectSlugs } from "@/components/task/sections/use-project-slugs";
@@ -31,6 +33,17 @@ export function SubtasksHoverList({
       ? [relation.targetTask]
       : [],
   );
+  const projectIds = [...new Set(subtasks.map((subtask) => subtask.projectId))];
+  const columnQueries = useQueries({
+    queries: projectIds.map((projectId) => ({
+      queryKey: ["columns", projectId],
+      queryFn: () => getColumns(projectId),
+    })),
+  });
+  const columnFor = (subtask: { projectId: string; status: string }) =>
+    columnQueries[projectIds.indexOf(subtask.projectId)]?.data?.find(
+      (column) => column.slug === subtask.status,
+    );
   const completed = subtasks.filter((subtask) => subtask.isCompleted).length;
 
   return (
@@ -65,7 +78,12 @@ export function SubtasksHoverList({
               className="flex h-8.5 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2 text-left outline-none transition-colors hover:bg-accent focus-visible:bg-accent"
             >
               <span className="flex size-3.5 shrink-0 items-center justify-center [&_svg]:size-3.5">
-                {getColumnIcon(subtask.status, subtask.isCompleted)}
+                {getColumnIcon(
+                  subtask.status,
+                  subtask.isCompleted,
+                  columnFor(subtask)?.icon,
+                  columnFor(subtask)?.color,
+                )}
               </span>
               <span className="w-13 shrink-0 truncate font-mono text-[11px] text-muted-foreground">
                 {displayIdOf(subtask.projectId, subtask.number)}

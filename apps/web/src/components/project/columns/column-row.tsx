@@ -17,6 +17,7 @@ type ColumnRowProps = {
   canEdit: boolean;
   onRename: (name: string) => Promise<boolean>;
   onChangeIcon: (icon: string) => void;
+  onChangeColor: (color: string | null) => void;
   onToggleFinal: (isFinal: boolean) => Promise<void>;
   onDelete: () => void;
 };
@@ -35,6 +36,7 @@ export function ColumnRow({
   canEdit,
   onRename,
   onChangeIcon,
+  onChangeColor,
   onToggleFinal,
   onDelete,
 }: ColumnRowProps) {
@@ -74,8 +76,10 @@ export function ColumnRow({
         label={t("settings:columnEditor.pickIconTitle")}
         disabled={!canEdit}
         onSelect={onChangeIcon}
+        color={column.color}
+        onChangeColor={onChangeColor}
       >
-        {getColumnIcon(column.slug, isFinal, column.icon)}
+        {getColumnIcon(column.slug, isFinal, column.icon, column.color)}
       </ColumnIconPicker>
       <InlineNameInput
         name={column.name}

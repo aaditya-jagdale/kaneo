@@ -124,6 +124,7 @@ function evictPrivateQueries(
       "generic-webhook-integration",
       "calendar-feeds",
       "columns",
+      "project-documents",
       "workflow-rules",
       "custom-fields",
       "custom-field-values",

@@ -1,3 +1,4 @@
+import { ConnectMcpDialog } from "@/components/project/connect-mcp-dialog";
 import { ShortcutKeys } from "@/components/shortcuts/shortcut-keys";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
@@ -68,13 +69,15 @@ export default function ProjectLayout({
 
   const resolvedRoute: ProjectRoute =
     activeView ??
-    (location.pathname.includes("/backlog")
-      ? "backlog"
-      : location.pathname.includes("/calendar")
-        ? "calendar"
-        : location.pathname.includes("/gantt")
-          ? "gantt"
-          : "board");
+    (location.pathname.includes("/documents")
+      ? "documents"
+      : location.pathname.includes("/backlog")
+        ? "backlog"
+        : location.pathname.includes("/calendar")
+          ? "calendar"
+          : location.pathname.includes("/gantt")
+            ? "gantt"
+            : "board");
   const currentView = resolveProjectView(resolvedRoute, viewMode);
   const showViews = showViewSwitcher && !unavailableReason;
 
@@ -140,6 +143,7 @@ export default function ProjectLayout({
               onAddProject={() => setIsCreateProjectModalOpen(true)}
             />
           </div>
+          {!unavailableReason && <ConnectMcpDialog />}
         </div>
       </Layout.Header>
 

@@ -69,3 +69,22 @@ describe("shareBoardTasks", () => {
     expect(shareBoardTasks(previous, { value: [1, 2] })).toBe(previous);
   });
 });
+
+it("refreshes column colors while preserving unchanged task identities", () => {
+  const previous = board();
+  const colored = {
+    ...previous,
+    columns: previous.columns.map((column) => ({ ...column, color: "red" })),
+  };
+  const shared = shareBoardTasks(previous, colored) as typeof colored;
+  expect(shared.columns[0].color).toBe("red");
+  expect(shared.columns[0]).not.toBe(previous.columns[0]);
+  expect(shared.columns[0].tasks).toBe(previous.columns[0].tasks);
+  const reset = {
+    ...colored,
+    columns: colored.columns.map((column) => ({ ...column, color: null })),
+  };
+  const cleared = shareBoardTasks(shared, reset) as typeof reset;
+  expect(cleared.columns[0].color).toBeNull();
+  expect(cleared.columns[0].tasks).toBe(previous.columns[0].tasks);
+});

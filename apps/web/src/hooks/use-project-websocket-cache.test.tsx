@@ -555,14 +555,18 @@ it("refreshes workspace label filters when a remote project event changes labels
   });
 });
 
-it("refreshes the project's column list when a remote project event arrives", async () => {
+it("refreshes column colors across cached views when a remote project event arrives", async () => {
   renderHook(() => useProjectWebSocket("p"));
   Socket.current.message("PROJECT_UPDATED", {});
-  await vi.waitFor(() =>
-    expect(mocks.client.invalidateQueries).toHaveBeenCalledWith({
-      queryKey: ["columns", "p"],
-    }),
-  );
+  await vi.waitFor(() => {
+    for (const queryKey of [
+      ["columns", "p"],
+      ["tasks", "p"],
+      ["public-project", "p"],
+      ["assigned-tasks"],
+    ])
+      expect(mocks.client.invalidateQueries).toHaveBeenCalledWith({ queryKey });
+  });
 });
 
 it("refreshes task link details when a project event explicitly changes links", async () => {

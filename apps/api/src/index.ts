@@ -1,3 +1,4 @@
+import { isTextDocument } from "./project/documents/document-text";
 import { startWebhookWorker } from "./admin/webhooks/start-webhook-worker";
 import integrationSync from "./integration-sync";
 import { syncWorkspaceAccess } from "./ws/workspace-access";
@@ -576,9 +577,11 @@ export function createApp() {
 
         return new Response(object.body as BodyInit, {
           headers: {
-            "Cache-Control": isPublicAsset(asset)
-              ? "public, max-age=300"
-              : "private, max-age=120",
+            "Cache-Control":
+              isPublicAsset(asset) &&
+              !isTextDocument(asset.filename, asset.mimeType)
+                ? "public, max-age=300"
+                : "private, no-cache",
             "Content-Disposition": buildContentDisposition(
               asset.filename,
               inline,

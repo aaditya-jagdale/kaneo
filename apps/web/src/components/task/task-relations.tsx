@@ -177,19 +177,10 @@ export default function TaskRelations({
     return new Set<string>();
   }, [projectData]);
 
-  const columnIconBySlug = useMemo(() => {
-    const icons = new Map<string, string | null | undefined>();
-    if (!projectData) return icons;
-    if ("columns" in projectData && Array.isArray(projectData.columns)) {
-      for (const col of projectData.columns as Array<{
-        id: string;
-        icon?: string | null;
-      }>) {
-        icons.set(col.id, col.icon);
-      }
-    }
-    return icons;
-  }, [projectData]);
+  const columnsBySlug = useMemo(
+    () => new Map(projectData?.columns?.map((column) => [column.id, column])),
+    [projectData],
+  );
 
   const filteredTasks = allTasks.filter(
     (t) => !existingRelatedTaskIds.has(t.id),
@@ -306,7 +297,8 @@ export default function TaskRelations({
                           {getColumnIcon(
                             item.task.status,
                             isFinal,
-                            columnIconBySlug.get(item.task.status),
+                            columnsBySlug.get(item.task.status)?.icon,
+                            columnsBySlug.get(item.task.status)?.color,
                           )}
                         </ReferenceStatusButton>
                       </SubtaskStatusPopover>
@@ -397,7 +389,8 @@ export default function TaskRelations({
                             {getColumnIcon(
                               item.status,
                               false,
-                              columnIconBySlug.get(item.status),
+                              columnsBySlug.get(item.status)?.icon,
+                              columnsBySlug.get(item.status)?.color,
                             )}
                             <span className="text-xs text-muted-foreground shrink-0 font-mono">
                               {project?.slug}-{item.number}

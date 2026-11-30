@@ -1,3 +1,4 @@
+import { resolveLabelColor } from "@/lib/label-color";
 import { CheckCircle2, Circle } from "lucide-react";
 import columnIcons, {
   DEFAULT_COLUMN_ICON_NAMES,
@@ -7,6 +8,7 @@ export const getColumnIcon = (
   columnId: string,
   isFinal?: boolean,
   iconName?: string | null,
+  color?: string | null,
 ) => {
   const resolvedIconName =
     iconName ||
@@ -20,13 +22,11 @@ export const getColumnIcon = (
     Object.hasOwn(columnIcons, resolvedIconName) &&
     columnIcons[resolvedIconName as keyof typeof columnIcons];
 
-  if (Icon) {
-    return <Icon className="w-4 h-4 text-muted-foreground" />;
-  }
-
-  return isFinal ? (
-    <CheckCircle2 className="w-4 h-4 text-muted-foreground" />
-  ) : (
-    <Circle className="w-4 h-4 text-muted-foreground" />
+  const ResolvedIcon = Icon || (isFinal ? CheckCircle2 : Circle);
+  return (
+    <ResolvedIcon
+      className="size-4 text-muted-foreground"
+      style={color ? { color: resolveLabelColor(color) } : undefined}
+    />
   );
 };

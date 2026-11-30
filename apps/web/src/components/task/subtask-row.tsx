@@ -2,6 +2,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import TaskCardContextMenuContent from "@/components/kanban-board/task-card-context-menu/task-card-context-menu-content";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { useGetColumns } from "@/hooks/queries/column/use-get-columns";
 import { cn } from "@/lib/cn";
 import { getColumnIcon } from "@/lib/column";
 import { EASE_OUT } from "@/lib/motion";
@@ -49,6 +50,8 @@ export default function SubtaskRow({
 }: SubtaskRowProps) {
   const reduceMotion = useReducedMotion();
   const { t } = useTranslation();
+  const { data: columns = [] } = useGetColumns(task.projectId);
+  const column = columns.find((column) => column.slug === task.status);
 
   return (
     <motion.div
@@ -73,7 +76,12 @@ export default function SubtaskRow({
                 disabled={!canEdit}
                 onClick={onToggleComplete}
               >
-                {getColumnIcon(task.status, isCompleted)}
+                {getColumnIcon(
+                  task.status,
+                  isCompleted,
+                  column?.icon,
+                  column?.color,
+                )}
               </ReferenceStatusButton>
             }
             displayId={displayId}

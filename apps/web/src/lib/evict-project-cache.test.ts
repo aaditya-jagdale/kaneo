@@ -29,9 +29,14 @@ it("evicts the revoked project's data while keeping other projects", () => {
     projectId: "kept-project",
   });
   client.setQueryData(["labels", "workspace"], [{ id: "label" }]);
+  client.setQueryData(
+    ["project-documents", "revoked-project", "content", "file"],
+    { text: "private document" },
+  );
   evictProjectCache(client, "revoked-project");
   for (const key of [
     ["tasks", "revoked-project"],
+    ["project-documents", "revoked-project", "content", "file"],
     ["projects", "workspace", "revoked-project"],
     ["task", "revoked-task"],
     ["comments", "revoked-task"],

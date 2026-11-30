@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,6 +7,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { LabelColorSwatches } from "@/components/settings/labels/label-color-swatches";
+import { resolveLabelColor } from "@/lib/label-color";
 import columnIcons from "@/constants/column-icons";
 import { cn } from "@/lib/cn";
 
@@ -14,6 +16,8 @@ type ColumnIconPickerProps = {
   selected: string | undefined;
   label: string;
   disabled?: boolean;
+  color?: string | null;
+  onChangeColor?: (color: string | null) => void;
   onSelect: (iconName: string) => void;
   onOpenChange?: (open: boolean) => void;
   children: ReactNode;
@@ -25,11 +29,14 @@ export function ColumnIconPicker({
   selected,
   label,
   disabled = false,
+  color,
+  onChangeColor,
   onSelect,
   onOpenChange,
   children,
 }: ColumnIconPickerProps) {
   const { t } = useTranslation();
+  const colorLabelId = useId();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
@@ -59,7 +66,30 @@ export function ColumnIconPicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-80" align="start">
-        <div className="space-y-2 p-1">
+        <div className="flex flex-col gap-3 p-1">
+          {onChangeColor ? (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span id={colorLabelId} className="text-sm font-medium">
+                  {t("settings:columnEditor.iconColor")}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={!color}
+                  onClick={() => onChangeColor(null)}
+                >
+                  {t("settings:columnEditor.defaultColor")}
+                </Button>
+              </div>
+              <LabelColorSwatches
+                value={color ?? ""}
+                onChange={onChangeColor}
+                labelledBy={colorLabelId}
+              />
+            </div>
+          ) : null}
           <Input
             size="sm"
             value={search}
@@ -86,7 +116,13 @@ export function ColumnIconPicker({
                   selected === name && "bg-accent text-accent-foreground",
                 )}
               >
-                <Icon aria-hidden="true" className="size-4" />
+                <Icon
+                  aria-hidden="true"
+                  className="size-4"
+                  style={
+                    color ? { color: resolveLabelColor(color) } : undefined
+                  }
+                />
               </Button>
             ))}
           </div>

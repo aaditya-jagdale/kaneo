@@ -1,3 +1,4 @@
+import { projectDocumentLink } from "@/lib/project-document-link";
 import { ShortcutKeys } from "@/components/shortcuts/shortcut-keys";
 import {
   richTextCommands,
@@ -585,6 +586,26 @@ export default function CommentEditor({
 
           const url = normalizeUrl(pastedText);
           if (!url) return false;
+
+          const documentLink = projectDocumentLink(
+            url,
+            window.location.origin,
+            projectId,
+          );
+          if (documentLink) {
+            event.preventDefault();
+            view.dispatch(
+              view.state.tr.replaceSelectionWith(
+                view.state.schema.nodes.attachmentCard.create({
+                  url: documentLink.url,
+                  filename: documentLink.filename,
+                  mimeType: "text/markdown",
+                  size: 0,
+                }),
+              ),
+            );
+            return true;
+          }
 
           const issueKey = extractIssueKeyFromUrl(url);
           const taskIdFromUrl = extractTaskIdFromUrl(url);

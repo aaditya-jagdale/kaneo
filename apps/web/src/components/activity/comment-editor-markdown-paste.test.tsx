@@ -35,8 +35,8 @@ vi.mock("@/components/task/extensions/mermaid-block", () => ({
 vi.mock("@/components/task/extensions/embed-block", () => ({
   EmbedBlock: inert("embedBlockStub"),
 }));
-vi.mock("@/components/task/extensions/attachment-card", () => ({
-  AttachmentCard: inert("attachmentCardStub"),
+vi.mock("@/components/task/extensions/attachment-card", async () => ({
+  AttachmentCard: (await import("@kaneo/editor")).AttachmentCard,
 }));
 vi.mock("@/components/task/extensions/kaneo-issue-link", () => ({
   KaneoIssueLink: inert("kaneoIssueLinkStub"),
@@ -146,4 +146,21 @@ describe("CommentEditor Markdown paste", () => {
     expect(currentEditor.getHTML()).toContain("<pre");
     expect(onChange).toHaveBeenCalledWith(expect.stringContaining(text));
   });
+});
+
+it("pastes a copied project document link as an attachment card", async () => {
+  const { unmount } = render(
+    <CommentEditor value="" onChange={vi.fn()} projectId="p" />,
+  );
+  await waitFor(() => expect(latestEditor()).toBeDefined());
+  await act(async () => {});
+  const editor = latestEditor();
+  const url = `${window.location.origin}/dashboard/workspace/w/project/p/documents?document=abc&filename=Guide.md`;
+  pasteText(editor, url);
+  expect(editor.getJSON().content?.[0].content?.[0]).toMatchObject({
+    type: "attachmentCard",
+    attrs: { url, filename: "Guide.md" },
+  });
+  expect(editor.getMarkdown()).toContain("kaneo-attachment");
+  unmount();
 });

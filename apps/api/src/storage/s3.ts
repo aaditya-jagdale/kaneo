@@ -620,3 +620,22 @@ export async function deleteS3Object(key: string): Promise<void> {
     }),
   );
 }
+
+/** Conditional writes keep concurrent document edits from overwriting each other. */
+export async function writeDocumentObject(
+  key: string,
+  content: string,
+  contentType: string,
+  ifMatch?: string,
+) {
+  const config = getStorageConfig();
+  await getClient(config).send(
+    new PutObjectCommand({
+      Bucket: config.bucket,
+      Key: key,
+      Body: content,
+      ContentType: contentType,
+      ...(ifMatch ? { IfMatch: ifMatch } : { IfNoneMatch: "*" }),
+    }),
+  );
+}

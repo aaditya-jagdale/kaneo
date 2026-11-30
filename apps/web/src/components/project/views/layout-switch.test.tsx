@@ -1,4 +1,11 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useGoToProjectView } from "./use-go-to-project-view";
+import {
+  renderHook,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { LayoutSwitch } from "./layout-switch";
 
@@ -54,6 +61,23 @@ it("switches to list in place and navigates to other layouts", () => {
   expect(m.setTaskLayout).toHaveBeenCalledWith("calendar");
   expect(m.navigate).toHaveBeenCalledWith({
     to: "/dashboard/workspace/$workspaceId/project/$projectId/calendar",
+    params: { workspaceId: "w", projectId: "p" },
+  });
+});
+
+it("opens Documents without overwriting the saved Tasks layout", () => {
+  const { result } = renderHook(() =>
+    useGoToProjectView({
+      workspaceId: "w",
+      projectId: "p",
+      currentRoute: "board",
+    }),
+  );
+  result.current("documents");
+  expect(m.setTaskLayout).not.toHaveBeenCalled();
+  expect(m.setViewMode).not.toHaveBeenCalled();
+  expect(m.navigate).toHaveBeenCalledWith({
+    to: "/dashboard/workspace/$workspaceId/project/$projectId/documents",
     params: { workspaceId: "w", projectId: "p" },
   });
 });

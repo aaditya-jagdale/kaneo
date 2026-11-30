@@ -163,6 +163,17 @@
 				"apply": "应用链接",
 				"remove": "移除链接"
 			}
+		},
+		"connectMcp": {
+			"claude": "Run this from your repository root. In Claude Code, use /mcp to authenticate.",
+			"client": "MCP client",
+			"codex": "Run this to add Kaneo to your Codex user configuration and start OAuth sign-in.",
+			"copilot": "Add this to .vscode/mcp.json in your workspace. If the file already exists, merge the kaneo entry into servers. Start Kaneo from the MCP server list in VS Code.",
+			"copy": "Copy MCP setup",
+			"copyUrl": "Copy MCP URL",
+			"cursor": "Add this to .cursor/mcp.json in your repository. If the file already exists, merge the kaneo entry into mcpServers. Connect to Kaneo in Cursor’s MCP settings.",
+			"description": "Connect over HTTP, then sign in to Kaneo in your browser to approve access.",
+			"title": "Connect MCP"
 		}
 	},
 	"auth": {
@@ -1243,7 +1254,9 @@
 			"deleteTitle": "删除“{{name}}”？",
 			"doneHeader": "完成",
 			"dragAria": "重新排序 {{name}}",
-			"reorderError": "重新排序列失败"
+			"reorderError": "重新排序列失败",
+			"defaultColor": "Default",
+			"iconColor": "Icon color"
 		},
 		"githubIntegration": {
 			"toast": {
@@ -3785,6 +3798,53 @@
 			"durationSeconds": "{{seconds, number}}秒",
 			"durationMinutes": "{{minutes, number}}分",
 			"durationHoursMinutes": "{{hours, number}}小时 {{minutes, number}}分"
+		},
+		"documents": {
+			"copied": "Copied to clipboard",
+			"copyError": "Could not copy. Check your browser’s clipboard permissions.",
+			"copyImage": "Copy image",
+			"copyLink": "Copy link",
+			"copyText": "Copy text",
+			"download": "Download",
+			"empty": "No documents yet",
+			"emptyDescription": "Files attached to task descriptions and comments will appear here.",
+			"files": "Project files",
+			"fromTask": "From {{title}}",
+			"loadError": "Could not load documents",
+			"loading": "Loading documents…",
+			"loadMore": "Load more",
+			"noMatches": "No documents match your search.",
+			"noPreview": "Preview unavailable",
+			"noPreviewDescription": "Download this file to view it. Text and image previews support files up to 10 MB.",
+			"notFound": "Document unavailable",
+			"notFoundDescription": "This document may have been removed, or you may no longer have access to it.",
+			"previewError": "Could not load this document",
+			"previewErrorDescription": "Check your connection and file access, then try again.",
+			"readOnly": "Read only",
+			"retry": "Try again",
+			"search": "Search documents…",
+			"title": "Documents",
+			"downloadError": "Could not download this file. Try again.",
+			"content": "Document content",
+			"create": "Create document",
+			"createError": "Could not create the document. Check that file storage is configured.",
+			"delete": "Delete",
+			"deleteDescription": "This deletes the shared file for everyone. Existing task links will stop working.",
+			"deleteError": "Could not delete the document.",
+			"deleteTitle": "Delete {{name}}?",
+			"discard": "Discard your unsaved document changes?",
+			"edit": "Edit",
+			"editing": "Editing",
+			"linkedTasks": "Linked tasks",
+			"linkedTasksError": "Could not load linked tasks. Try again.",
+			"name": "Document name",
+			"new": "New Document",
+			"noLinkedTasks": "No tasks in this project link to this document yet.",
+			"save": "Save changes",
+			"saved": "Document saved",
+			"saveError": "Could not save this document. Your edits are still here.",
+			"unsaved": "Unsaved changes",
+			"untitled": "Untitled.md"
 		}
 	},
 	"invitations": {

@@ -81,6 +81,20 @@ export function useProjectWebSocket(projectId: string) {
       targetTaskId?: string;
       linksChanged?: boolean;
     }) {
+      if (
+        [
+          "TASK_CREATED",
+          "TASK_UPDATED",
+          "TASK_DELETED",
+          "TASK_MOVED",
+          "COMMENT_UPDATED",
+          "PROJECT_UPDATED",
+        ].includes(message.type)
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: ["project-documents", projectId],
+        });
+      }
       if (["PROJECT_UPDATED", "TASK_LABEL_UPDATED"].includes(message.type)) {
         queryClient.invalidateQueries({
           queryKey: ["integration-sync", projectId],
@@ -93,6 +107,10 @@ export function useProjectWebSocket(projectId: string) {
         queryClient.invalidateQueries({ queryKey: ["projects"] });
         queryClient.invalidateQueries({ queryKey: ["labels"] });
         queryClient.invalidateQueries({ queryKey: ["columns", projectId] });
+        queryClient.invalidateQueries({
+          queryKey: ["public-project", projectId],
+        });
+        queryClient.invalidateQueries({ queryKey: ["assigned-tasks"] });
         if (message.linksChanged)
           queryClient.invalidateQueries({ queryKey: ["external-links"] });
         return;
@@ -198,6 +216,7 @@ export function useProjectWebSocket(projectId: string) {
         if (disposed || activeSocket !== ws) return;
         try {
           const message = JSON.parse(event.data);
+
           if (message.type === "PROJECT_MEMBERS_UPDATED") {
             void queryClient.invalidateQueries({
               predicate: (query) =>
