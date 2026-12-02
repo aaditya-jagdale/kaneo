@@ -1,12 +1,5 @@
-import {
-  ChevronRight,
-  FolderGit,
-  GitMerge,
-  GitPullRequest,
-  Link,
-  X,
-} from "lucide-react";
-import { useMemo, useState } from "react";
+import { ChevronRight, FolderGit, Link, X } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { GithubIcon } from "@/components/icons/github-icon";
 import { GitlabIcon } from "@/components/icons/gitlab-icon";
@@ -74,17 +67,10 @@ export function ExternalLinksAccordion({
   const createExternalLink = useCreateExternalLink();
   const deleteExternalLink = useDeleteExternalLink();
 
-  const linksWithoutRedundantBranches = useMemo(() => {
-    const hasPR = externalLinks.some(
-      (link) => link.resourceType === "pull_request",
-    );
-
-    if (hasPR) {
-      return externalLinks.filter((link) => link.resourceType !== "branch");
-    }
-
-    return externalLinks;
-  }, [externalLinks]);
+  const resources = externalLinks.filter(
+    (link) =>
+      link.resourceType !== "pull_request" && link.resourceType !== "branch",
+  );
 
   const resetForm = () => {
     setUrl("");
@@ -119,11 +105,7 @@ export function ExternalLinksAccordion({
   };
 
   const getStatusBadge = (link: ExternalLink) => {
-    const isMerged = link.metadata?.merged === true;
-    const isDraft = link.metadata?.draft === true;
-    const isPR = link.resourceType === "pull_request";
     const isIssue = link.resourceType === "issue";
-    const isBranch = link.resourceType === "branch";
 
     if (isIssue && link.metadata?.syncFilterPaused === true) {
       return (
@@ -141,40 +123,7 @@ export function ExternalLinksAccordion({
       );
     }
 
-    if (isBranch) {
-      return (
-        <span className="text-xs font-medium text-muted-foreground">
-          {t("settings:externalLinks.branch")}
-        </span>
-      );
-    }
-
-    if (!isPR) return null;
-
-    if (isMerged) {
-      return (
-        <span className="flex items-center gap-1 font-medium text-info-foreground text-xs">
-          <GitMerge className="size-3" />
-          {t("settings:externalLinks.merged")}
-        </span>
-      );
-    }
-
-    if (isDraft) {
-      return (
-        <span className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-          <GitPullRequest className="size-3" />
-          {t("settings:externalLinks.draft")}
-        </span>
-      );
-    }
-
-    return (
-      <span className="flex items-center gap-1 font-medium text-success-foreground text-xs">
-        <GitPullRequest className="size-3" />
-        {t("settings:externalLinks.open")}
-      </span>
-    );
+    return null;
   };
 
   return (
@@ -200,9 +149,9 @@ export function ExternalLinksAccordion({
               </CollapsibleTrigger>
             }
             meta={
-              linksWithoutRedundantBranches.length > 0 && (
+              resources.length > 0 && (
                 <span className="text-muted-foreground text-xs tabular-nums">
-                  {linksWithoutRedundantBranches.length}
+                  {resources.length}
                 </span>
               )
             }
@@ -219,9 +168,9 @@ export function ExternalLinksAccordion({
           />
 
           <CollapsibleContent>
-            {isLoading ? null : linksWithoutRedundantBranches.length > 0 ? (
+            {isLoading ? null : resources.length > 0 ? (
               <div className="flex flex-col">
-                {linksWithoutRedundantBranches.map((link) => {
+                {resources.map((link) => {
                   const isUrl = link.resourceType === "url";
                   const removable =
                     canAddResource && link.integrationId === null && isUrl;
@@ -252,10 +201,7 @@ export function ExternalLinksAccordion({
                             !isUrl && "font-mono",
                           )}
                         >
-                          {isUrl
-                            ? linkHost(link.url)
-                            : link.resourceType !== "branch" &&
-                              `#${link.externalId}`}
+                          {isUrl ? linkHost(link.url) : `#${link.externalId}`}
                         </span>
                         {getStatusBadge(link)}
                       </a>

@@ -24,7 +24,8 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/components/project/views/use-project-view-shortcuts", () => ({
   useProjectViewShortcuts: () => undefined,
 }));
-vi.mock("react-i18next", () => ({
+vi.mock("react-i18next", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-i18next")>()),
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 vi.mock("@/hooks/queries/project/use-get-project", () => ({

@@ -54,6 +54,13 @@ vi.mock("../../../apps/api/src/database", () => ({
 vi.mock("../../../apps/api/src/events", () => ({
   publishEvent: (...args: unknown[]) => mockPublishEvent(...args),
 }));
+vi.mock("../../../apps/api/src/label/lock-label-tasks", () => ({
+  lockLabelTasks: async (_tx: unknown, ids: string[]) =>
+    ids.map((id) => ({ id, projectId: "proj-1" })),
+}));
+vi.mock("../../../apps/api/src/jira-sync/enqueue-issue-fields", () => ({
+  enqueueJiraIssueFields: async () => {},
+}));
 
 vi.mock("../../../apps/api/src/project-access/assert-project-access", () => ({
   assertProjectAccess: (...args: unknown[]) => mockAssertProjectAccess(...args),

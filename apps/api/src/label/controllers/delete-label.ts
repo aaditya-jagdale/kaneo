@@ -1,4 +1,7 @@
 import { and, asc, eq, isNotNull, lte, sql } from "drizzle-orm";
+import { enqueueJiraIssueFields } from "../../jira-sync/enqueue-issue-fields";
+import { jiraManagedLabel } from "../../jira-sync/label-names";
+import { lockLabelTasks } from "../lock-label-tasks";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { labelTable, projectTable, taskTable } from "../../database/schema";
@@ -70,17 +73,30 @@ async function deleteLabel(
 
     if (label.taskId) {
       const [task] = await db
-        .select({ workspaceId: projectTable.workspaceId })
+        .select({
+          workspaceId: projectTable.workspaceId,
+          projectId: taskTable.projectId,
+        })
         .from(taskTable)
         .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
         .where(eq(taskTable.id, label.taskId))
         .limit(1);
       if (!task || task.workspaceId !== label.workspaceId)
         throw new HTTPException(404, { message: "Task not found" });
-      const [deleted] = await db
-        .delete(labelTable)
-        .where(eq(labelTable.id, id))
-        .returning();
+      const deleted = await db.transaction(async (tx) => {
+        const [locked] = await lockLabelTasks(tx, [label.taskId!]);
+        if (locked?.projectId !== task.projectId)
+          throw new HTTPException(409, { message: "Task changed projects" });
+        const [deleted] = await tx
+          .delete(labelTable)
+          .where(eq(labelTable.id, id))
+          .returning();
+        if (deleted && jiraManagedLabel(deleted.name))
+          await enqueueJiraIssueFields(tx, locked.id, locked.projectId, [
+            "labels",
+          ]);
+        return deleted;
+      });
       if (!deleted)
         throw new HTTPException(404, { message: "Label not found" });
       await notifyDeletion(deleted, userId);
@@ -110,17 +126,32 @@ async function deleteLabel(
         ),
       );
       const rows = await db
-        .select({ id: labelTable.id })
+        .select({ id: labelTable.id, taskId: labelTable.taskId })
         .from(labelTable)
         .where(predicate)
         .orderBy(asc(labelTable.createdAt), asc(labelTable.id))
         .limit(LABEL_DELETE_BATCH_SIZE + 1);
       for (const row of rows.slice(0, LABEL_DELETE_BATCH_SIZE)) {
         // Recheck the snapshot/name if a concurrent edit changed this copy.
-        const [deleted] = await db
-          .delete(labelTable)
-          .where(and(eq(labelTable.id, row.id), predicate))
-          .returning();
+        const deleted = await db.transaction(async (tx) => {
+          if (!row.taskId) return;
+          const [task] = await lockLabelTasks(tx, [row.taskId]);
+          const [deleted] = await tx
+            .delete(labelTable)
+            .where(
+              and(
+                eq(labelTable.id, row.id),
+                eq(labelTable.taskId, row.taskId),
+                predicate,
+              ),
+            )
+            .returning();
+          if (task && deleted && jiraManagedLabel(deleted.name))
+            await enqueueJiraIssueFields(tx, task.id, task.projectId, [
+              "labels",
+            ]);
+          return deleted;
+        });
         if (deleted) await notifyDeletion(deleted, userId);
       }
       if (rows.length > LABEL_DELETE_BATCH_SIZE)

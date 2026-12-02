@@ -1,11 +1,11 @@
 import { and, eq, inArray, not } from "drizzle-orm";
 import createActivities from "../activity/controllers/create-activities";
-import { schema } from "../database";
-import type { DbOrTx } from "./db-or-tx";
+import { enqueueJiraIssueFields } from "../jira-sync/enqueue-issue-fields";
+import { type default as db, schema } from "../database";
 import { projectAccessCondition } from "./project-access-condition";
 
 export async function unassignInaccessibleTasks(
-  database: DbOrTx,
+  database: Parameters<Parameters<typeof db.transaction>[0]>[0],
   change: { workspaceId: string; userId: string; actorId: string },
 ): Promise<{ id: string; projectId: string }[]> {
   const unassigned = await database
@@ -45,6 +45,11 @@ export async function unassignInaccessibleTasks(
     })),
     database,
   );
+
+  for (const task of unassigned)
+    await enqueueJiraIssueFields(database, task.id, task.projectId, [
+      "assignee",
+    ]);
 
   return unassigned;
 }

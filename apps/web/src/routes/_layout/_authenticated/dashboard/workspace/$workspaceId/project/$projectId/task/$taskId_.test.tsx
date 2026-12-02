@@ -1,3 +1,4 @@
+import { HttpError } from "@/lib/http-error";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -72,6 +73,7 @@ const m = vi.hoisted(() => {
       sibling: [{ fieldId: "billable", value: "false" }],
     } as Record<string, { fieldId: string; value: string }[]>,
     updateTitle: vi.fn(),
+    verifyAccess: vi.fn(),
     setCustomFieldValue: vi.fn(),
   };
 });
@@ -99,11 +101,15 @@ vi.mock("@/lib/shiki-highlighter", () => ({
   getSharedShikiHighlighter: () => Promise.resolve(),
 }));
 
+vi.mock("@/fetchers/jira/task-access", () => ({
+  verifyJiraTaskAccess: m.verifyAccess,
+}));
 vi.mock("@/hooks/queries/task/use-get-task", () => ({
   default: (taskId: string) => ({
     data: m.tasks[taskId],
     isLoading: false,
-    isError: false,
+    isError: !m.tasks[taskId],
+    error: m.tasks[taskId] ? null : new HttpError(404, "Task not found"),
   }),
 }));
 vi.mock("@/hooks/queries/project/use-get-project", () => ({
@@ -236,6 +242,9 @@ vi.mock("@/components/task/task-shortcuts", () => ({
 vi.mock("@/components/task/task-delete-dialog", () => ({
   default: () => null,
 }));
+vi.mock("@/components/task/development/task-development", () => ({
+  TaskDevelopment: () => null,
+}));
 vi.mock("@/components/task/header/task-header-actions", () => ({
   TaskHeaderActions: () => null,
 }));
@@ -293,6 +302,26 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   vi.useRealTimers();
+});
+
+it("checks Jira access only when requested from the missing task page", async () => {
+  m.taskId = "hidden";
+  m.verifyAccess.mockResolvedValue({ status: "pending" });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TaskPage />
+    </QueryClientProvider>,
+  );
+  const verify = await screen.findByRole("button", {
+    name: "tasks:jiraAccess.verify",
+  });
+  expect(m.verifyAccess).not.toHaveBeenCalled();
+  fireEvent.click(verify);
+  expect(
+    await screen.findByText("tasks:jiraAccess.pending"),
+  ).toBeInTheDocument();
+  expect(m.verifyAccess).toHaveBeenCalledWith("project", "hidden");
+  expect(m.verifyAccess).toHaveBeenCalledOnce();
 });
 
 describe("task page switching tasks in place (#2149)", () => {

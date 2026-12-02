@@ -139,7 +139,15 @@ async function updateTask(
       await recordTaskMutation(
         tx,
         existingTask,
-        { title, dueDate: dueDate ?? null },
+        {
+          title,
+          dueDate: dueDate ?? null,
+          description,
+          status,
+          columnId: column?.id ?? null,
+          priority,
+          userId: normalizedUserId ?? null,
+        },
         currentUserId,
       );
     return task;

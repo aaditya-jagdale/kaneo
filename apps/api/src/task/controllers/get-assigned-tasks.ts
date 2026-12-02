@@ -1,3 +1,4 @@
+import { jiraTaskVisible } from "../../jira-sync/task-visibility";
 import {
   and,
   asc,
@@ -39,6 +40,7 @@ async function getAssignedTasks(
     eq(projectTable.workspaceId, workspaceId),
     isNull(projectTable.archivedAt),
     eq(taskTable.userId, userId),
+    jiraTaskVisible(taskTable.id, taskTable.projectId),
     ne(taskTable.status, "archived"),
     sql`not coalesce((
       select ${columnTable.isFinal} from ${columnTable}

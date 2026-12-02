@@ -1,0 +1,1 @@
+CREATE INDEX "jira_issue_link_visibility_expiry_idx" ON "jira_issue_link" USING btree ("verified_at","id") WHERE "jira_issue_link"."visibility" = 'ok';

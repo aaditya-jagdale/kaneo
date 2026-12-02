@@ -1,3 +1,5 @@
+import { JiraProjectPairingSection } from "@/components/project/integrations/jira/jira-project-pairing-section";
+import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { useProjectWebSocket } from "@/hooks/use-project-websocket";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -20,6 +22,8 @@ function RouteComponent() {
   const { projectId } = Route.useParams();
   useProjectWebSocket(projectId);
   const { statuses, retry } = useIntegrationStatuses(projectId);
+  const { workspace, canManageSettings, canUpdateProjects } =
+    useWorkspacePermission();
   const { data: config } = useGetConfig();
   const integrations = filterEnabledIntegrations(
     INTEGRATIONS,
@@ -41,6 +45,18 @@ function RouteComponent() {
         title={t("settings:projectIntegrations.title")}
         description={t("settings:projectIntegrations.subtitle")}
       >
+        {workspace && canManageSettings() && canUpdateProjects() && (
+          <JiraProjectPairingSection
+            key={projectId}
+            projectId={projectId}
+            workspaceId={workspace.id}
+            hasActiveIssueProvider={[
+              statuses.github,
+              statuses.gitea,
+              statuses.gitlab,
+            ].some(({ state }) => state === "connected")}
+          />
+        )}
         {groups.map(({ title, category }) => {
           const shown = integrations.filter(
             (integration) => integration.category === category,

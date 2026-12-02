@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
+import { releaseIssueProvider } from "../../integrations/issue-provider-ownership";
 import { integrationTable } from "../../database/schema";
 
 async function deleteGithubIntegration(projectId: string) {
@@ -15,9 +16,12 @@ async function deleteGithubIntegration(projectId: string) {
     throw new HTTPException(404, { message: "GitHub integration not found" });
   }
 
-  await db
-    .delete(integrationTable)
-    .where(eq(integrationTable.id, existingIntegration.id));
+  await db.transaction(async (tx) => {
+    await releaseIssueProvider(tx, projectId, "github");
+    await tx
+      .delete(integrationTable)
+      .where(eq(integrationTable.id, existingIntegration.id));
+  });
 
   return { success: true, message: "GitHub integration deleted" };
 }

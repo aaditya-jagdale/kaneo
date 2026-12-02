@@ -1,4 +1,5 @@
-import { eq, inArray } from "drizzle-orm";
+import { jiraTaskVisible } from "../../jira-sync/task-visibility";
+import { and, eq, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
@@ -37,7 +38,12 @@ async function exportTasks(projectId: string) {
     })
     .from(taskTable)
     .leftJoin(userTable, eq(taskTable.userId, userTable.id))
-    .where(eq(taskTable.projectId, projectId))
+    .where(
+      and(
+        eq(taskTable.projectId, projectId),
+        jiraTaskVisible(taskTable.id, taskTable.projectId),
+      ),
+    )
     .orderBy(taskTable.position);
 
   const taskIds = tasks.map((task) => task.id);

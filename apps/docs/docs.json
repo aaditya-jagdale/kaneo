@@ -152,6 +152,10 @@
 						"pages": ["core/integrations/index"]
 					},
 					{
+						"group": "Issue tracking",
+						"pages": ["core/integrations/jira"]
+					},
+					{
 						"group": "Repositories",
 						"pages": [
 							"core/integrations/github/setup",

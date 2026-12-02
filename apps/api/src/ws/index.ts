@@ -901,6 +901,16 @@ export function broadcastToProject(
   projectBroadcastQueues.get(projectId)?.set(messageKey, {
     message: {
       ...message,
+      ...(message.hiddenTaskIds && previous?.message.hiddenTaskIds
+        ? {
+            hiddenTaskIds: [
+              ...new Set([
+                ...previous.message.hiddenTaskIds,
+                ...message.hiddenTaskIds,
+              ]),
+            ],
+          }
+        : {}),
       ...(previous?.message.linksChanged ? { linksChanged: true } : {}),
       ...(previous?.message.taskTitleChanged ? { taskTitleChanged: true } : {}),
     },
@@ -942,6 +952,7 @@ export function broadcastToProject(
 }
 
 type TaskEvent = {
+  workspaceId?: string;
   titleChanged?: boolean;
   skipSubtaskParentRefresh?: boolean;
   id: string | undefined;
@@ -1126,6 +1137,27 @@ subscribeToEvent<{
   );
 });
 
+subscribeToEvent<{ projectId: string }>(
+  "jira.project_quarantined",
+  async ({ projectId }) => {
+    broadcastToProject(projectId, {
+      type: "JIRA_PROJECT_QUARANTINED",
+      projectId,
+    });
+  },
+);
+
+subscribeToEvent<{ projectId: string; hiddenTaskIds: string[] }>(
+  "jira.visibility_expired",
+  async ({ projectId, hiddenTaskIds }) => {
+    broadcastToProject(projectId, {
+      type: "JIRA_VISIBILITY_EXPIRED",
+      projectId,
+      hiddenTaskIds,
+    });
+  },
+);
+
 for (const eventName of taskUpdateEvents) {
   subscribeToEvent<TaskEvent>(eventName, async (data) => {
     const { projectId, initiatorId } = data;
@@ -1177,6 +1209,7 @@ for (const eventName of taskUpdateEvents) {
         type,
         projectId,
         taskId: taskId,
+        workspaceId: data.workspaceId,
         sourceTaskId: data.sourceTaskId,
         targetTaskId: data.targetTaskId,
         ...(eventName === "task.title_changed" || data.titleChanged

@@ -13,6 +13,11 @@ import {
   workspaceUserTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { lockLabelTasks } from "../../label/lock-label-tasks";
+import { enqueueJiraIssueFields } from "../../jira-sync/enqueue-issue-fields";
+import { tombstoneDeletedJiraTasks } from "../../jira-sync/tombstone-deleted-tasks";
+import { jiraManagedLabel } from "../../jira-sync/label-names";
+import { jiraDueDay } from "../../jira-sync/issue-fields";
 import { removeLabelFromGitea } from "../../plugins/gitea/utils/sync-label-to-gitea";
 import { removeLabelFromGitHub } from "../../plugins/github/utils/sync-label-to-github";
 import { removeLabelFromGitlab } from "../../plugins/gitlab/utils/sync-label-to-gitlab";
@@ -122,7 +127,11 @@ async function bulkUpdateTasks({
       }
       const { updatedTasks, beforeById } = await db.transaction(async (tx) => {
         const before = await tx
-          .select({ id: taskTable.id, status: taskTable.status })
+          .select({
+            id: taskTable.id,
+            status: taskTable.status,
+            columnId: taskTable.columnId,
+          })
           .from(taskTable)
           .where(inArray(taskTable.id, foundIds))
           .orderBy(asc(taskTable.id))
@@ -155,6 +164,7 @@ async function bulkUpdateTasks({
               id: taskTable.id,
               projectId: taskTable.projectId,
               status: taskTable.status,
+              columnId: taskTable.columnId,
               title: taskTable.title,
               userId: taskTable.userId,
             });
@@ -162,6 +172,16 @@ async function bulkUpdateTasks({
             throw new HTTPException(409, {
               message: "Tasks changed projects; retry the operation",
             });
+          for (const updated of changed) {
+            const prior = beforeById.get(updated.id)!;
+            if (
+              prior.status !== updated.status ||
+              prior.columnId !== updated.columnId
+            )
+              await enqueueJiraIssueFields(tx, updated.id, projectId, [
+                "status",
+              ]);
+          }
           result.push(...changed);
         }
         return { updatedTasks: result, beforeById };
@@ -226,6 +246,12 @@ async function bulkUpdateTasks({
           .update(taskTable)
           .set({ priority: value })
           .where(inArray(taskTable.id, foundIds));
+        for (const task of locked) {
+          if (task.priority !== value)
+            await enqueueJiraIssueFields(tx, task.id, task.projectId, [
+              "priority",
+            ]);
+        }
         return locked;
       });
       updatedCount = before.length;
@@ -287,6 +313,12 @@ async function bulkUpdateTasks({
           .update(taskTable)
           .set({ userId: assigneeId })
           .where(inArray(taskTable.id, foundIds));
+        for (const task of locked) {
+          if (task.userId !== assigneeId)
+            await enqueueJiraIssueFields(tx, task.id, task.projectId, [
+              "assignee",
+            ]);
+        }
         return locked;
       });
       updatedCount = before.length;
@@ -306,7 +338,7 @@ async function bulkUpdateTasks({
     case "delete": {
       // Relations cascade away with the children, so capture parents first.
       const parentProjects = await getSubtaskParentProjects(foundIds);
-      const result = await db.transaction(async (tx) => {
+      const { deleted, tombstoned } = await db.transaction(async (tx) => {
         const locked = await tx
           .select({ id: taskTable.id, projectId: taskTable.projectId })
           .from(taskTable)
@@ -333,12 +365,22 @@ async function bulkUpdateTasks({
           tx,
           assets.map((asset) => asset.objectKey),
         );
-        return tx.delete(taskTable).where(inArray(taskTable.id, foundIds));
+        const tombstoned = await tombstoneDeletedJiraTasks(tx, foundIds);
+        const deleted = await tx
+          .delete(taskTable)
+          .where(inArray(taskTable.id, foundIds));
+        return { deleted, tombstoned };
       });
 
-      updatedCount = result.rowCount ?? foundIds.length;
+      updatedCount = deleted.rowCount ?? foundIds.length;
 
+      const hiddenByProject = new Map<string, string[]>();
       for (const task of tasks) {
+        if (tombstoned.has(task.id)) {
+          const hidden = hiddenByProject.get(task.projectId) ?? [];
+          hidden.push(task.id);
+          hiddenByProject.set(task.projectId, hidden);
+        }
         await publishEvent("task.deleted", {
           taskId: task.id,
           projectId: task.projectId,
@@ -346,6 +388,11 @@ async function bulkUpdateTasks({
           title: task.title,
         });
       }
+      for (const [projectId, hiddenTaskIds] of hiddenByProject)
+        await publishEvent("jira.visibility_expired", {
+          projectId,
+          hiddenTaskIds,
+        });
       await publishEvent("subtask-parents.refresh", {
         projects: parentProjects,
       });
@@ -372,25 +419,29 @@ async function bulkUpdateTasks({
       }
 
       for (const task of tasks) {
-        const existingAssignment = await db.query.labelTable.findFirst({
-          where: and(
-            eq(labelTable.name, label.name),
-            eq(labelTable.taskId, task.id),
-          ),
-        });
-
-        if (!existingAssignment) {
-          await db
+        const inserted = await db.transaction(async (tx) => {
+          const [locked] = await lockLabelTasks(tx, [task.id]);
+          if (locked?.projectId !== task.projectId)
+            throw new HTTPException(409, { message: "Task changed projects" });
+          const [assigned] = await tx
             .insert(labelTable)
             .values({
               name: label.name,
               color: label.color,
-              workspaceId: workspaceId,
+              workspaceId,
               taskId: task.id,
             })
             .onConflictDoNothing({
               target: [labelTable.taskId, labelTable.name],
-            });
+            })
+            .returning({ id: labelTable.id });
+          if (assigned && jiraManagedLabel(label.name))
+            await enqueueJiraIssueFields(tx, task.id, task.projectId, [
+              "labels",
+            ]);
+          return assigned;
+        });
+        if (inserted) {
           updatedCount++;
 
           await publishEvent("task.label_assigned", {
@@ -417,16 +468,36 @@ async function bulkUpdateTasks({
         throw new HTTPException(404, { message: "Label not found" });
       }
 
-      const deletedLabels = await db
-        .delete(labelTable)
-        .where(
-          and(
-            eq(labelTable.workspaceId, workspaceId),
-            eq(labelTable.name, label.name),
-            inArray(labelTable.taskId, foundIds),
-          ),
-        )
-        .returning();
+      const deletedLabels = await db.transaction(async (tx) => {
+        const locked = new Map(
+          (await lockLabelTasks(tx, foundIds)).map(({ id, projectId }) => [
+            id,
+            projectId,
+          ]),
+        );
+        if (tasks.some(({ id, projectId }) => locked.get(id) !== projectId))
+          throw new HTTPException(409, { message: "Tasks changed projects" });
+        const deleted = await tx
+          .delete(labelTable)
+          .where(
+            and(
+              eq(labelTable.workspaceId, workspaceId),
+              eq(labelTable.name, label.name),
+              inArray(labelTable.taskId, foundIds),
+            ),
+          )
+          .returning();
+        for (const label of deleted) {
+          if (label.taskId && jiraManagedLabel(label.name))
+            await enqueueJiraIssueFields(
+              tx,
+              label.taskId,
+              locked.get(label.taskId)!,
+              ["labels"],
+            );
+        }
+        return deleted;
+      });
 
       updatedCount = deletedLabels.length;
 
@@ -516,6 +587,12 @@ async function bulkUpdateTasks({
             title: taskTable.title,
             dueDate: taskTable.dueDate,
           });
+        for (const task of before) {
+          if (jiraDueDay(task.dueDate) !== jiraDueDay(parsedDate))
+            await enqueueJiraIssueFields(tx, task.id, task.projectId, [
+              "dueDate",
+            ]);
+        }
         return { updatedTasks, beforeById };
       });
       updatedCount = updatedTasks.length;

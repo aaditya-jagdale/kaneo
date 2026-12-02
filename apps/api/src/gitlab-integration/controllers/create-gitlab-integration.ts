@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import db from "../../database";
+import { reserveIssueProvider } from "../../integrations/issue-provider-ownership";
 import { integrationTable, projectTable } from "../../database/schema";
 import {
   type GitlabConfig,
@@ -181,26 +182,28 @@ async function createGitlabIntegration({
   }
 
   if (existingIntegration) {
-    const [updated] = await db
-      .update(integrationTable)
-      .set({
-        config: JSON.stringify(config),
-        isActive: true,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(integrationTable.id, existingIntegration.id),
-          eq(integrationTable.config, existingIntegration.config),
-        ),
-      )
-      .returning();
-
-    if (!updated) {
-      throw new HTTPException(409, {
-        message: "GitLab integration changed; refresh before reconnecting",
-      });
-    }
+    const updated = await db.transaction(async (tx) => {
+      await reserveIssueProvider(tx, projectId, "gitlab");
+      const [row] = await tx
+        .update(integrationTable)
+        .set({
+          config: JSON.stringify(config),
+          isActive: true,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(integrationTable.id, existingIntegration.id),
+            eq(integrationTable.config, existingIntegration.config),
+          ),
+        )
+        .returning();
+      if (!row)
+        throw new HTTPException(409, {
+          message: "GitLab integration changed; refresh before reconnecting",
+        });
+      return row;
+    });
 
     return {
       id: updated.id,
@@ -215,15 +218,18 @@ async function createGitlabIntegration({
     };
   }
 
-  const [newIntegration] = await db
-    .insert(integrationTable)
-    .values({
-      projectId,
-      type: "gitlab",
-      config: JSON.stringify(config),
-      isActive: true,
-    })
-    .returning();
+  const [newIntegration] = await db.transaction(async (tx) => {
+    await reserveIssueProvider(tx, projectId, "gitlab");
+    return tx
+      .insert(integrationTable)
+      .values({
+        projectId,
+        type: "gitlab",
+        config: JSON.stringify(config),
+        isActive: true,
+      })
+      .returning();
+  });
 
   if (!newIntegration) {
     throw new HTTPException(500, {

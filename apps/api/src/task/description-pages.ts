@@ -1,3 +1,4 @@
+import { jiraTaskVisible } from "../jira-sync/task-visibility";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { projectTable, taskTable } from "../database/schema";
@@ -21,7 +22,14 @@ export async function getDescriptionPage(
   options: { offset: number; version?: string; publicProjectId?: string },
 ) {
   return boundedTaskRead(async (tx) => {
-    const conditions = [eq(taskTable.id, taskId)];
+    const conditions = [
+      eq(taskTable.id, taskId),
+      jiraTaskVisible(
+        taskTable.id,
+        taskTable.projectId,
+        Boolean(options.publicProjectId),
+      ),
+    ];
     if (options.publicProjectId)
       conditions.push(
         eq(taskTable.projectId, options.publicProjectId),
@@ -69,6 +77,7 @@ export async function getDeferredDescriptionMatches(
       .where(
         and(
           eq(taskTable.projectId, projectId),
+          jiraTaskVisible(taskTable.id, taskTable.projectId),
           descriptionDeferred,
           sql`strpos(lower(${taskTable.description}), lower(${query})) > 0`,
           after ? gt(taskTable.id, after) : undefined,

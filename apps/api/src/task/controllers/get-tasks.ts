@@ -1,3 +1,4 @@
+import { jiraTaskVisible } from "../../jira-sync/task-visibility";
 import {
   and,
   asc,
@@ -119,7 +120,10 @@ async function getTasksPage(
     });
   }
 
-  const conditions = [eq(taskTable.projectId, projectId)];
+  const conditions = [
+    eq(taskTable.projectId, projectId),
+    jiraTaskVisible(taskTable.id, taskTable.projectId, options.publicOnly),
+  ];
 
   if (options.status) {
     conditions.push(eq(taskTable.status, options.status));

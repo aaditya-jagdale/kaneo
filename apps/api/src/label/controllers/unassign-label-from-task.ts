@@ -1,4 +1,7 @@
 import { eq } from "drizzle-orm";
+import { enqueueJiraIssueFields } from "../../jira-sync/enqueue-issue-fields";
+import { jiraManagedLabel } from "../../jira-sync/label-names";
+import { lockLabelTasks } from "../lock-label-tasks";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { labelTable, projectTable, taskTable } from "../../database/schema";
@@ -41,10 +44,18 @@ async function unassignLabelFromTask(id: string, userId: string) {
     });
   }
 
-  const [deletedLabel] = await db
-    .delete(labelTable)
-    .where(eq(labelTable.id, id))
-    .returning();
+  const deletedLabel = await db.transaction(async (tx) => {
+    const [locked] = await lockLabelTasks(tx, [task.id]);
+    if (locked?.projectId !== task.projectId)
+      throw new HTTPException(409, { message: "Task changed projects" });
+    const [deleted] = await tx
+      .delete(labelTable)
+      .where(eq(labelTable.id, id))
+      .returning();
+    if (deleted && jiraManagedLabel(deleted.name))
+      await enqueueJiraIssueFields(tx, task.id, task.projectId, ["labels"]);
+    return deleted;
+  });
 
   if (!deletedLabel) {
     throw new HTTPException(500, {

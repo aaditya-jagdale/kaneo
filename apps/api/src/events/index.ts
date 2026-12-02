@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { EventEmitter } from "node:events";
+import { jiraEventVisible } from "./jira-event-visibility";
 
 const EVENTS = new EventEmitter();
 EVENTS.setMaxListeners(100);
@@ -20,6 +21,8 @@ export async function publishEvent(
   data: unknown,
   options?: { waitForHandlers?: boolean },
 ): Promise<void> {
+  if (!(await jiraEventVisible(eventType, data))) return;
+
   let enhancedData = null;
   if (typeof data === "object" && data !== null) {
     const store = eventContext.getStore();

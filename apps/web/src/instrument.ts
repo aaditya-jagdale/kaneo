@@ -1,5 +1,9 @@
 import * as Sentry from "@sentry/react";
 
+import { captureJiraOAuthReturn } from "./components/settings/workspace-general/jira-oauth-return";
+
+captureJiraOAuthReturn();
+
 const dsn = import.meta.env.VITE_SENTRY_DSN;
 
 // skip init if env.sh never replaced the "KANEO_SENTRY_DSN" placeholder

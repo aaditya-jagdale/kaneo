@@ -29,7 +29,7 @@ describe("publishEvent / subscribeToEvent", () => {
     ).then(() => {
       completed = true;
     });
-    expect(calls).toEqual(["first-start"]);
+    await vi.waitFor(() => expect(calls).toEqual(["first-start"]));
     expect(completed).toBe(false);
     release();
     await operation;

@@ -36,6 +36,9 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
+vi.mock("./jira-connection-section", () => ({
+  JiraConnectionSection: () => null,
+}));
 vi.mock("@/components/page-title", () => ({ default: () => null }));
 vi.mock("@/components/providers/auth-provider/hooks/use-auth", () => ({
   default: () => ({ user: { id: "u1" } }),

@@ -1,4 +1,7 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { enqueueJiraIssueFields } from "../../jira-sync/enqueue-issue-fields";
+import { jiraManagedLabel } from "../../jira-sync/label-names";
+import { lockLabelTasks } from "../lock-label-tasks";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { labelTable, projectTable, taskTable } from "../../database/schema";
@@ -51,13 +54,21 @@ async function createLabel(
 
     await assertProjectAccess(userId, task.projectId);
 
-    const [inserted] = await db
-      .insert(labelTable)
-      .values({ name, color, taskId, workspaceId: task.workspaceId })
-      .onConflictDoNothing({
-        target: [labelTable.taskId, labelTable.name],
-      })
-      .returning();
+    const inserted = await db.transaction(async (tx) => {
+      const [locked] = await lockLabelTasks(tx, [taskId]);
+      if (locked?.projectId !== task.projectId)
+        throw new HTTPException(409, { message: "Task changed projects" });
+      const [inserted] = await tx
+        .insert(labelTable)
+        .values({ name, color, taskId, workspaceId: task.workspaceId })
+        .onConflictDoNothing({
+          target: [labelTable.taskId, labelTable.name],
+        })
+        .returning();
+      if (inserted && jiraManagedLabel(inserted.name))
+        await enqueueJiraIssueFields(tx, taskId, task.projectId, ["labels"]);
+      return inserted;
+    });
 
     const label =
       inserted ??

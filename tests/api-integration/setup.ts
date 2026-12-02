@@ -101,6 +101,13 @@ process.env.CUSTOM_OAUTH_AUTO_LOGIN = "";
 process.env.CUSTOM_OAUTH_NAME = "";
 process.env.CUSTOM_OAUTH_MANAGED_PROFILE_FIELDS = "";
 process.env.CUSTOM_OAUTH_ACCOUNT_URL = "";
+process.env.JIRA_OAUTH_CLIENT_ID = "";
+process.env.JIRA_OAUTH_CLIENT_SECRET = "";
+process.env.JIRA_OAUTH_CLIENT_SECRET_FILE = "";
+process.env.JIRA_OAUTH_CALLBACK_URL = "";
+process.env.JIRA_WEBHOOK_ORIGIN = "";
+process.env.JIRA_WEBHOOK_SECRET = "";
+process.env.JIRA_WEBHOOK_SECRET_FILE = "";
 process.env.DEVICE_AUTH_CLIENT_IDS = "kaneo-cli";
 
 afterEach(() => {

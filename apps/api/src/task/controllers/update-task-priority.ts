@@ -2,7 +2,10 @@ import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { withLockedTask } from "./with-locked-task";
 import { taskTable } from "../../database/schema";
-import { publishTaskMutation } from "./task-mutation-effects";
+import {
+  publishTaskMutation,
+  recordTaskMutation,
+} from "./task-mutation-effects";
 
 async function updateTaskPriority({
   id,
@@ -15,7 +18,7 @@ async function updateTaskPriority({
 }) {
   const { before: existingTask, after: updatedTask } = await withLockedTask(
     id,
-    async (tx) => {
+    async (tx, before) => {
       const [updatedTask] = await tx
         .update(taskTable)
         .set({ priority })
@@ -28,6 +31,7 @@ async function updateTaskPriority({
         });
       }
 
+      await recordTaskMutation(tx, before, { priority }, currentUserId);
       return updatedTask;
     },
   );

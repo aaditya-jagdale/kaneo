@@ -7,6 +7,7 @@ import {
   columnTable,
   externalLinkTable,
   integrationTable,
+  jiraIssueLinkTable,
   projectTable,
   taskTable,
 } from "../../database/schema";
@@ -143,6 +144,27 @@ async function moveTask({
       resolvedColumn.slug,
       resolvedColumn.id,
     );
+    const [lockedTask] = await tx
+      .select({ id: taskTable.id })
+      .from(taskTable)
+      .where(
+        and(
+          eq(taskTable.id, taskId),
+          eq(taskTable.projectId, sourceProject.id),
+        ),
+      )
+      .for("update");
+    if (lockedTask) {
+      const [jiraLink] = await tx
+        .select({ id: jiraIssueLinkTable.id })
+        .from(jiraIssueLinkTable)
+        .where(eq(jiraIssueLinkTable.taskId, taskId))
+        .limit(1);
+      if (jiraLink)
+        throw new HTTPException(409, {
+          message: "Jira-linked tasks cannot be moved to another project",
+        });
+    }
 
     const [updatedTask] = await tx
       .update(taskTable)

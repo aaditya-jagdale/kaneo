@@ -1,4 +1,7 @@
 import { and, eq } from "drizzle-orm";
+import { enqueueJiraIssueFields } from "../../jira-sync/enqueue-issue-fields";
+import { jiraManagedLabel } from "../../jira-sync/label-names";
+import { lockLabelTasks } from "../lock-label-tasks";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
@@ -109,8 +112,22 @@ async function assignLabelToTask(id: string, taskId: string, userId: string) {
       }
 
       const previousTaskId = currentLabel.taskId;
+      const locked = await lockLabelTasks(
+        tx,
+        previousTaskId ? [taskId, previousTaskId] : [taskId],
+      );
+      if (locked.find(({ id }) => id === taskId)?.projectId !== task.projectId)
+        throw new HTTPException(409, { message: "Task changed projects" });
       if (previousTaskId) {
-        await tx.delete(labelTable).where(eq(labelTable.id, id));
+        const [removed] = await tx
+          .delete(labelTable)
+          .where(eq(labelTable.id, id))
+          .returning();
+        const previous = locked.find(({ id }) => id === previousTaskId);
+        if (removed && previous && jiraManagedLabel(removed.name))
+          await enqueueJiraIssueFields(tx, previous.id, previous.projectId, [
+            "labels",
+          ]);
       }
 
       const [insertedRow] = await tx
@@ -127,6 +144,8 @@ async function assignLabelToTask(id: string, taskId: string, userId: string) {
         .returning();
 
       if (insertedRow) {
+        if (jiraManagedLabel(insertedRow.name))
+          await enqueueJiraIssueFields(tx, taskId, task.projectId, ["labels"]);
         return {
           taskLabel: insertedRow,
           inserted: true,

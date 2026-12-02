@@ -39,6 +39,15 @@ export function useTaskCopyActions({
   const { data: gitea } = useGetGiteaIntegration(projectId);
   const { data: gitlab } = useGetGitlabIntegration(projectId);
 
+  const pattern =
+    github?.branchPattern || gitea?.branchPattern || gitlab?.branchPattern;
+  const branchName = generateBranchName(
+    pattern,
+    project?.slug,
+    task?.number,
+    task?.title,
+  );
+
   const copy = async (text: string, message: string, icon: LucideIcon) => {
     if (!text) return;
     try {
@@ -50,6 +59,7 @@ export function useTaskCopyActions({
   };
 
   return {
+    branchName,
     copyId: () => {
       if (!project?.slug || !task?.number) return;
       void copy(
@@ -87,10 +97,8 @@ export function useTaskCopyActions({
       );
     },
     copyBranch: () => {
-      const pattern =
-        github?.branchPattern || gitea?.branchPattern || gitlab?.branchPattern;
       void copy(
-        generateBranchName(pattern, project?.slug, task?.number, task?.title),
+        branchName,
         t("tasks:properties.taskBranchCopied"),
         GitBranchIcon,
       );

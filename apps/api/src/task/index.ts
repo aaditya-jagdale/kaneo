@@ -392,7 +392,7 @@ const moveTaskRoute = createRoute({
   tags: ["Tasks"],
   summary: "Move task",
   description:
-    "Move a task to another project, optionally into a named column. Both projects must be in the same workspace.",
+    "Move a task to another project, optionally into a named column. Both projects must be in the same workspace. Jira-linked tasks stay in their paired project.",
   middleware: [
     workspaceAccess.fromTask(),
     requireWorkspacePermission({ task: ["update"] }),
@@ -415,7 +415,9 @@ const moveTaskRoute = createRoute({
       "No access to the project, or missing task:update permission",
     ),
     404: errorResponse("Task or destination project not found"),
-    409: errorResponse("Task or project moved concurrently; retry the move"),
+    409: errorResponse(
+      "Task is linked to Jira, or the task or project moved concurrently",
+    ),
   },
 });
 

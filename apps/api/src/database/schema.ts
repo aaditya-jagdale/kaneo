@@ -1,7 +1,9 @@
 import { createId } from "@paralleldrive/cuid2";
 import { relations, sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
+  check,
   customType,
   foreignKey,
   index,
@@ -533,6 +535,235 @@ export const projectTable = pgTable(
     index("project_workspaceId_position_idx").on(
       table.workspaceId,
       table.position,
+    ),
+  ],
+);
+
+export const projectIssueProviderTable = pgTable(
+  "project_issue_provider",
+  {
+    projectId: text("project_id")
+      .primaryKey()
+      .references(() => projectTable.id, { onDelete: "cascade" }),
+    provider: text("provider", {
+      enum: ["jira", "github", "gitlab", "gitea"],
+    }).notNull(),
+  },
+  (table) => [
+    check(
+      "project_issue_provider_type_check",
+      sql`${table.provider} in ('jira', 'github', 'gitlab', 'gitea')`,
+    ),
+  ],
+);
+
+export const jiraConnectionTable = pgTable(
+  "jira_connection",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaceTable.id, { onDelete: "cascade" }),
+    cloudId: text("cloud_id").notNull(),
+    siteUrl: text("site_url").notNull(),
+    connectedAccountId: text("connected_account_id").notNull(),
+    credentialsEncrypted: text("credentials_encrypted").notNull(),
+    tokenExpiresAt: timestamp("token_expires_at"),
+    credentialGeneration: integer("credential_generation").notNull().default(0),
+    state: text("state", { enum: ["active", "reauth_required", "paused"] })
+      .notNull()
+      .default("active"),
+  },
+  (table) => [
+    unique().on(table.workspaceId, table.cloudId),
+    unique().on(table.id, table.workspaceId, table.cloudId),
+  ],
+);
+
+export const jiraProjectSyncTable = pgTable(
+  "jira_project_sync",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    workspaceId: text("workspace_id").notNull(),
+    connectionId: text("connection_id").notNull(),
+    cloudId: text("cloud_id").notNull(),
+    projectId: text("kaneo_project_id").notNull(),
+    jiraBoardId: text("jira_board_id").notNull(),
+    jiraProjectId: text("jira_project_id").notNull(),
+    issueTypeId: text("issue_type_id").notNull(),
+    fieldMapping: jsonb("field_mapping").notNull(),
+    statusMapping: jsonb("status_mapping").notNull(),
+    generation: integer("generation").notNull().default(1),
+    state: text("state", {
+      enum: ["bootstrapping", "active", "paused", "disconnected"],
+    })
+      .notNull()
+      .default("bootstrapping"),
+    reservedAt: timestamp("reserved_at"),
+    disconnectedAt: timestamp("disconnected_at"),
+    bootstrapCheckpoint: jsonb("bootstrap_checkpoint"),
+    webhookId: text("webhook_id"),
+    webhookExpiresAt: timestamp("webhook_expires_at"),
+    lastWebhookAt: timestamp("last_webhook_at"),
+    lastRepairAt: timestamp("last_repair_at"),
+    webhookGeneration: integer("webhook_generation").notNull().default(1),
+    approvedBy: text("approved_by"),
+    approvedAt: timestamp("approved_at"),
+    approvedScopeHash: text("approved_scope_hash"),
+    visibilityGate: text("visibility_gate", { enum: ["open", "quarantined"] })
+      .notNull()
+      .default("quarantined"),
+  },
+  (table) => [
+    foreignKey({
+      name: "jira_project_sync_connection_fk",
+      columns: [table.connectionId, table.workspaceId, table.cloudId],
+      foreignColumns: [
+        jiraConnectionTable.id,
+        jiraConnectionTable.workspaceId,
+        jiraConnectionTable.cloudId,
+      ],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "jira_project_sync_project_fk",
+      columns: [table.workspaceId, table.projectId],
+      foreignColumns: [projectTable.workspaceId, projectTable.id],
+    }).onDelete("cascade"),
+    uniqueIndex("jira_project_sync_kaneo_board")
+      .on(table.projectId)
+      .where(sql`${table.state} <> 'disconnected'`),
+    uniqueIndex("jira_project_sync_jira_board")
+      .on(table.cloudId, table.jiraBoardId)
+      .where(sql`${table.state} <> 'disconnected'`),
+    check(
+      "jira_project_sync_state_check",
+      sql`${table.state} in ('bootstrapping', 'active', 'paused', 'disconnected')`,
+    ),
+  ],
+);
+
+export const jiraIssueLinkTable = pgTable(
+  "jira_issue_link",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    projectSyncId: text("project_sync_id")
+      .notNull()
+      .references(() => jiraProjectSyncTable.id, { onDelete: "cascade" }),
+    taskId: text("task_id").notNull(),
+    jiraIssueId: text("jira_issue_id").notNull(),
+    snapshot: jsonb("snapshot").$type<Record<string, unknown>>().notNull(),
+    revision: bigint("revision", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    fieldRevisions: jsonb("field_revisions")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
+    settledRevision: bigint("settled_revision", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    tombstonedAt: timestamp("tombstoned_at"),
+    visibility: text("visibility", { enum: ["ok", "hidden", "unknown"] })
+      .notNull()
+      .default("unknown"),
+    verifiedAt: timestamp("verified_at"),
+  },
+  (table) => [
+    unique().on(table.projectSyncId, table.taskId),
+    unique().on(table.projectSyncId, table.jiraIssueId),
+    index("jira_issue_link_task_id_idx").on(table.taskId),
+    index("jira_issue_link_visibility_expiry_idx")
+      .on(table.verifiedAt, table.id)
+      .where(sql`${table.visibility} = 'ok'`),
+  ],
+);
+
+export const jiraCommentLinkTable = pgTable(
+  "jira_comment_link",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    issueLinkId: text("issue_link_id")
+      .notNull()
+      .references(() => jiraIssueLinkTable.id, { onDelete: "cascade" }),
+    commentId: text("comment_id").notNull(),
+    jiraCommentId: text("jira_comment_id"),
+    origin: text("origin", { enum: ["jira", "kaneo"] }).notNull(),
+    tombstonedAt: timestamp("tombstoned_at"),
+    visibility: text("visibility", { enum: ["ok", "hidden", "unknown"] })
+      .notNull()
+      .default("unknown"),
+    verifiedAt: timestamp("verified_at"),
+  },
+  (table) => [
+    unique().on(table.issueLinkId, table.commentId),
+    unique().on(table.issueLinkId, table.jiraCommentId),
+    index("jira_comment_link_comment_id_idx").on(table.commentId),
+    index("jira_comment_link_visibility_expiry_idx")
+      .on(table.verifiedAt, table.id)
+      .where(sql`${table.origin} = 'jira' and ${table.visibility} = 'ok'`),
+  ],
+);
+
+export const jiraJobTable = pgTable(
+  "jira_job",
+  {
+    id: text("id")
+      .$defaultFn(() => createId())
+      .primaryKey(),
+    type: text("type").notNull(),
+    aggregateKey: text("aggregate_key").notNull(),
+    projectSyncId: text("project_sync_id")
+      .notNull()
+      .references(() => jiraProjectSyncTable.id, { onDelete: "cascade" }),
+    generation: integer("generation").notNull(),
+    payload: jsonb("payload")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    dedupeKey: text("dedupe_key").unique(),
+    createdAt: timestamp("created_at").notNull().default(utcNow),
+    runAt: timestamp("run_at").notNull().default(utcNow),
+    attempts: integer("attempts").notNull().default(0),
+    state: text("state", {
+      enum: ["pending", "running", "done", "failed", "needs_review"],
+    })
+      .notNull()
+      .default("pending"),
+    claimedBy: text("claimed_by"),
+    claimExpires: timestamp("claim_expires"),
+    fence: bigint("fence", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    operationState: text("op_state", {
+      enum: [
+        "prepared",
+        "in_flight",
+        "confirmed",
+        "failed",
+        "outcome_unknown",
+        "retired",
+      ],
+    }),
+    correlationId: text("correlation_id"),
+    lastErrorCode: text("last_error_code"),
+  },
+  (table) => [
+    index("jira_job_state_run_at_idx").on(table.state, table.runAt),
+    index("jira_job_project_sync_idx").on(table.projectSyncId),
+    uniqueIndex("jira_job_one_running_per_aggregate")
+      .on(table.aggregateKey)
+      .where(sql`${table.state} = 'running'`),
+    check(
+      "jira_job_state_check",
+      sql`${table.state} in ('pending', 'running', 'done', 'failed', 'needs_review')`,
     ),
   ],
 );

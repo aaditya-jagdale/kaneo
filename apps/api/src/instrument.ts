@@ -34,9 +34,17 @@ if (process.env.SENTRY_DSN) {
     tracesSampleRate,
     profileSessionSampleRate: profilesSampleRate,
     profileLifecycle: "trace",
+    beforeSend(event) {
+      if (event.request?.url?.includes("/api/jira/webhooks/")) {
+        delete event.request.url;
+      }
+      return event;
+    },
     integrations: [
       nodeProfilingIntegration(),
       Sentry.httpIntegration({
+        ignoreIncomingRequests: (path) =>
+          path.startsWith("/api/jira/webhooks/"),
         ignoreOutgoingRequests: isSensitiveOutboundRequest,
       }),
       Sentry.nativeNodeFetchIntegration({

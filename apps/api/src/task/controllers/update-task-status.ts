@@ -3,7 +3,10 @@ import { HTTPException } from "hono/http-exception";
 import { withLockedTask } from "./with-locked-task";
 import { columnTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
-import { publishTaskMutation } from "./task-mutation-effects";
+import {
+  publishTaskMutation,
+  recordTaskMutation,
+} from "./task-mutation-effects";
 import { assertValidTaskStatus } from "../validate-task-fields";
 
 async function updateTaskStatus({
@@ -39,6 +42,12 @@ async function updateTaskStatus({
         });
       }
 
+      await recordTaskMutation(
+        tx,
+        existingTask,
+        { status, columnId: updatedTask.columnId },
+        currentUserId,
+      );
       return updatedTask;
     },
   );

@@ -5,6 +5,7 @@ import {
   workspaceRoleTable,
   workspaceUserTable,
 } from "../database/schema";
+import { jiraTaskVisible } from "../jira-sync/task-visibility";
 import { projectAccessCondition } from "../project-access/project-access-condition";
 import { hasInstanceAdminRole } from "../utils/instance-admin-role";
 import { type PermissionMap, rolesAllow } from "../utils/role-permissions";
@@ -40,6 +41,7 @@ export function notificationResourceAccess(
       JOIN workspace AS notification_workspace ON notification_workspace.id = notification_project.workspace_id
       WHERE notification_task.id = ${resourceId} AND notification_member.user_id = ${userId}
         AND notification_workspace.archived_at IS NULL
+        AND ${jiraTaskVisible(sql`notification_task.id`, sql`notification_task.project_id`)}
         AND ${projectAccessCondition(userId, sql`notification_project.id`)}
         AND ${taskRead}
     ))

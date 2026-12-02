@@ -1,6 +1,8 @@
-import { desc, eq } from "drizzle-orm";
+import { jiraCommentVisible } from "../../jira-sync/comment-visibility";
+import { jiraTaskVisible } from "../../jira-sync/task-visibility";
+import { and, desc, eq, getTableColumns } from "drizzle-orm";
 import db from "../../database";
-import { activityTable } from "../../database/schema";
+import { activityTable, taskTable } from "../../database/schema";
 import { redactInaccessibleMoves } from "../redact-inaccessible-moves";
 
 async function getActivitiesFromTaskId(
@@ -8,11 +10,19 @@ async function getActivitiesFromTaskId(
   viewerId: string,
   limit?: number,
 ) {
-  const activities = await db.query.activityTable.findMany({
-    where: eq(activityTable.taskId, taskId),
-    orderBy: [desc(activityTable.createdAt), desc(activityTable.id)],
-    limit,
-  });
+  const query = db
+    .select(getTableColumns(activityTable))
+    .from(activityTable)
+    .innerJoin(taskTable, eq(activityTable.taskId, taskTable.id))
+    .where(
+      and(
+        eq(activityTable.taskId, taskId),
+        jiraTaskVisible(taskTable.id, taskTable.projectId),
+        jiraCommentVisible(activityTable.id),
+      ),
+    )
+    .orderBy(desc(activityTable.createdAt), desc(activityTable.id));
+  const activities = await (limit === undefined ? query : query.limit(limit));
 
   activities.forEach((x) => {
     if (x.content && x.type !== "comment") {

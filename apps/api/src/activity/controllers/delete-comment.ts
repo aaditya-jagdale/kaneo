@@ -1,7 +1,13 @@
+import { jiraCommentWritable } from "../../jira-sync/comment-visibility";
+import { jiraTaskByIdVisible } from "../../jira-sync/task-visibility";
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import { activityTable, taskTable } from "../../database/schema";
+import {
+  activityTable,
+  jiraCommentLinkTable,
+  taskTable,
+} from "../../database/schema";
 import { publishEvent } from "../../events";
 import { deleteOrphanedAssets } from "../../storage/cleanup-assets";
 
@@ -18,6 +24,8 @@ async function deleteComment(userId: string, id: string) {
         eq(activityTable.id, id),
         eq(activityTable.userId, userId),
         eq(activityTable.type, "comment"),
+        jiraCommentWritable(activityTable.id),
+        jiraTaskByIdVisible(activityTable.taskId),
       ),
     )
     .limit(1);
@@ -28,16 +36,35 @@ async function deleteComment(userId: string, id: string) {
     });
   }
 
-  const [deletedComment] = await db
-    .delete(activityTable)
-    .where(
-      and(
-        eq(activityTable.id, id),
-        eq(activityTable.userId, userId),
-        eq(activityTable.type, "comment"),
-      ),
-    )
-    .returning();
+  const deletedComment = await db.transaction(async (tx) => {
+    const [deleted] = await tx
+      .delete(activityTable)
+      .where(
+        and(
+          eq(activityTable.id, id),
+          eq(activityTable.userId, userId),
+          eq(activityTable.type, "comment"),
+          jiraCommentWritable(activityTable.id),
+          jiraTaskByIdVisible(activityTable.taskId),
+        ),
+      )
+      .returning();
+    if (deleted)
+      await tx
+        .update(jiraCommentLinkTable)
+        .set({
+          tombstonedAt: new Date(),
+          visibility: "hidden",
+          verifiedAt: null,
+        })
+        .where(
+          and(
+            eq(jiraCommentLinkTable.commentId, id),
+            eq(jiraCommentLinkTable.origin, "kaneo"),
+          ),
+        );
+    return deleted;
+  });
 
   if (!deletedComment) {
     throw new HTTPException(404, {

@@ -1,3 +1,4 @@
+import { jiraTaskVisible } from "../jira-sync/task-visibility";
 import { randomBytes } from "node:crypto";
 import { setImmediate } from "node:timers/promises";
 import {
@@ -204,6 +205,7 @@ export async function getCalendarFeed(token: string) {
           .where(
             and(
               eq(taskTable.projectId, project.id),
+              jiraTaskVisible(taskTable.id, taskTable.projectId, true),
               after ? gt(taskTable.id, after) : undefined,
               or(isNotNull(taskTable.startDate), isNotNull(taskTable.dueDate)),
               feed.labelIds.length

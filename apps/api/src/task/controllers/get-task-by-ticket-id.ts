@@ -1,3 +1,4 @@
+import { jiraTaskVisible } from "../../jira-sync/task-visibility";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -76,6 +77,7 @@ export default async function getTaskByTicketId(
     .where(
       and(
         eq(taskTable.number, number),
+        jiraTaskVisible(taskTable.id, taskTable.projectId),
         workspaceIsActive(projectTable.workspaceId),
         mayMatchProjectKey(projectKey),
         workspaceId ? eq(projectTable.workspaceId, workspaceId) : undefined,

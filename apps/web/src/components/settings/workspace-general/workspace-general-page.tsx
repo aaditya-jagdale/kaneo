@@ -3,6 +3,7 @@ import PageTitle from "@/components/page-title";
 import useAuth from "@/components/providers/auth-provider/hooks/use-auth";
 import { AutosaveNote } from "@/components/settings/autosave-note";
 import { SettingsPage } from "@/components/settings/settings-page";
+import { JiraConnectionSection } from "./jira-connection-section";
 import { OwnershipSection } from "@/components/settings/workspace-general/ownership-section";
 import { useWorkspaceAutosave } from "@/components/settings/workspace-general/use-workspace-autosave";
 import { WorkspaceDangerZone } from "@/components/settings/workspace-general/workspace-danger-zone";
@@ -44,6 +45,12 @@ export function WorkspaceGeneralPage() {
         actions={canEdit ? <AutosaveNote /> : undefined}
       >
         <WorkspaceDetailsSection form={form} canEdit={canEdit} />
+        {workspace && canEdit ? (
+          <JiraConnectionSection
+            key={workspace.id}
+            workspaceId={workspace.id}
+          />
+        ) : null}
         {isOwner ? (
           <OwnershipSection
             workspaceId={workspace?.id}

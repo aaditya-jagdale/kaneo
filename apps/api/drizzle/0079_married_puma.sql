@@ -1,0 +1,1 @@
+ALTER TABLE "jira_project_sync" ADD COLUMN "approved_scope_hash" text;

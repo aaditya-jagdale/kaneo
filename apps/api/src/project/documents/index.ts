@@ -31,7 +31,7 @@ const route = createRoute({
   tags: ["Projects"],
   summary: "List project documents",
   description:
-    "List finalized task description and comment attachments in this project, newest first, in pages of 100. General project documents are included. Private staged uploads and storage keys are excluded. Downloads use the authenticated asset endpoint.",
+    "List visible finalized task description and comment attachments in this project, newest first, in pages of 100. General project documents are included. Private staged uploads and storage keys are excluded. Downloads use the authenticated asset endpoint.",
   middleware: [
     workspaceAccess.fromProject(),
     requireWorkspacePermission({ project: ["read"], task: ["read"] }),

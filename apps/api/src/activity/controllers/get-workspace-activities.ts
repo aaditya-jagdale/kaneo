@@ -1,3 +1,5 @@
+import { jiraCommentVisible } from "../../jira-sync/comment-visibility";
+import { jiraTaskVisible } from "../../jira-sync/task-visibility";
 import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import db from "../../database";
 import { redactInaccessibleMoves } from "../redact-inaccessible-moves";
@@ -63,6 +65,8 @@ async function getWorkspaceActivities(workspaceId: string, userId: string) {
         sql`${taskTable.projectId} = ANY(${sql.param(projects.map((project) => project.id))}::text[])`,
         isNull(projectTable.archivedAt),
         gte(activityTable.createdAt, since),
+        jiraTaskVisible(taskTable.id, taskTable.projectId),
+        jiraCommentVisible(activityTable.id),
       ),
     )
     .orderBy(desc(activityTable.createdAt), desc(activityTable.id))

@@ -25,7 +25,10 @@ export function safeOutboundError(error: unknown): string {
     : "Outbound request failed";
 }
 
-async function readSmallJson(response: Response): Promise<unknown> {
+export async function readBoundedJson(
+  response: Response,
+  maxBytes: number,
+): Promise<unknown> {
   const reader = response.body?.getReader();
   if (!reader) throw new OutboundRequestError("response");
   const chunks: Uint8Array[] = [];
@@ -35,7 +38,7 @@ async function readSmallJson(response: Response): Promise<unknown> {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 16_384) throw new OutboundRequestError("response");
+      if (size > maxBytes) throw new OutboundRequestError("response");
       chunks.push(value);
     }
     const bytes = new Uint8Array(size);
@@ -102,7 +105,7 @@ export async function sendOutboundRequest(
       if (!response.ok) throw new OutboundRequestError("http", response.status);
       return options.readStatus ? response.status : undefined;
     }
-    return readSmallJson(response);
+    return readBoundedJson(response, 16_384);
   };
   try {
     return await Promise.race([request(), deadline]);

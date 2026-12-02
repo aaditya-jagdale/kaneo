@@ -1,3 +1,5 @@
+import { jiraCommentWritable } from "../../jira-sync/comment-visibility";
+import { jiraTaskByIdVisible } from "../../jira-sync/task-visibility";
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -18,6 +20,8 @@ async function updateComment(userId: string, id: string, content: string) {
         eq(activityTable.id, id),
         eq(activityTable.userId, userId),
         eq(activityTable.type, "comment"),
+        jiraCommentWritable(activityTable.id),
+        jiraTaskByIdVisible(activityTable.taskId),
       ),
     )
     .limit(1);
@@ -36,6 +40,8 @@ async function updateComment(userId: string, id: string, content: string) {
         eq(activityTable.id, id),
         eq(activityTable.userId, userId),
         eq(activityTable.type, "comment"),
+        jiraCommentWritable(activityTable.id),
+        jiraTaskByIdVisible(activityTable.taskId),
       ),
     )
     .returning();
