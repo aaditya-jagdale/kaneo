@@ -1,0 +1,2 @@
+ALTER TABLE "jira_comment_link" ADD COLUMN "verified_at" timestamp;--> statement-breakpoint
+CREATE INDEX "jira_comment_link_visibility_expiry_idx" ON "jira_comment_link" USING btree ("verified_at","id") WHERE "jira_comment_link"."origin" = 'jira' and "jira_comment_link"."visibility" = 'ok';

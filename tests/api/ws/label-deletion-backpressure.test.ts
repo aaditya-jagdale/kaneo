@@ -24,6 +24,9 @@ vi.mock("../../../apps/api/src/redis", () => ({
   getRedisSub: () => m.sub,
   closeRedis: vi.fn(),
 }));
+vi.mock("../../../apps/api/src/events/jira-event-visibility", () => ({
+  jiraEventVisible: async () => true,
+}));
 afterEach(async () => {
   await shutdownWebSocketAdapter();
   vi.clearAllMocks();

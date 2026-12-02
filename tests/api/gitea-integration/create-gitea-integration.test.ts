@@ -6,8 +6,14 @@ const m = vi.hoisted(() => ({
   getRepo: vi.fn(),
   save: vi.fn(),
 }));
+vi.mock("../../../apps/api/src/integrations/issue-provider-ownership", () => ({
+  reserveIssueProvider: async () => {},
+}));
 vi.mock("../../../apps/api/src/database", () => ({
   default: {
+    transaction(callback: (tx: unknown) => unknown) {
+      return callback(this);
+    },
     query: {
       projectTable: { findFirst: async () => ({ id: "project" }) },
       integrationTable: { findFirst: m.config, findMany: async () => [] },

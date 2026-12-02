@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { columnTable, projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { enqueueJiraIssueCreate } from "../../jira-sync/enqueue-issue-create";
 import { filterUsersWithProjectAccess } from "../../project-access/filter-users-with-project-access";
 import {
   NO_PROJECT_ACCESS,
@@ -136,6 +137,7 @@ async function importTasks(
           })
           .returning();
 
+        if (task) await enqueueJiraIssueCreate(tx, task);
         return task;
       });
 

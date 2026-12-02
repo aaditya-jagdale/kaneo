@@ -12,7 +12,7 @@ import { createNodeWebSocket } from "@hono/node-ws";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import * as Sentry from "@sentry/node";
 import type { Session, User } from "better-auth/types";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Hono } from "hono";
 import { compress } from "hono/compress";
@@ -97,6 +97,12 @@ import {
   authorizeAssetAccess,
   isPublicAsset,
 } from "./utils/authorize-asset-access";
+import { jiraCommentVisible } from "./jira-sync/comment-visibility";
+import { jiraConnectionRoutes } from "./jira-sync/connection-routes";
+import { jiraPairingRoutes } from "./jira-sync/pairing-routes";
+import { startJiraWorker } from "./jira-sync/start-jira-worker";
+import { jiraTaskVisible } from "./jira-sync/task-visibility";
+import { jiraWebhookRoutes } from "./jira-sync/webhook-route";
 import { boundedRequestBody } from "./utils/bounded-request-body";
 import { getInvitationDetails } from "./utils/check-registration-allowed";
 import { clientIpMiddleware } from "./utils/client-ip";
@@ -442,6 +448,7 @@ export function createApp() {
     );
 
   api.route("/calendar-feed", publicCalendarFeed);
+  api.route("/jira/webhooks", jiraWebhookRoutes);
 
   api.post("/github-integration/webhook", handleGithubWebhookRoute);
 
@@ -517,7 +524,7 @@ export function createApp() {
       tags: ["Assets"],
       summary: "Download asset",
       description:
-        "Download an uploaded asset. Readable without signing in only when it belongs to a public project; image types are served inline, everything else as an attachment.",
+        "Download an uploaded asset. Only eligible description assets from public projects are readable without signing in. Jira-linked task attachments require authentication and current task visibility. Image types are served inline, and other files are served as attachments.",
       security: [],
       request: { params: z.object({ id: z.string() }) },
       responses: {
@@ -545,7 +552,7 @@ export function createApp() {
           createdBy: schema.assetTable.createdBy,
           workspaceId: schema.assetTable.workspaceId,
           projectId: schema.assetTable.projectId,
-          isPublic: schema.projectTable.isPublic,
+          isPublic: sql<boolean>`${schema.projectTable.isPublic} and ${jiraTaskVisible(schema.assetTable.taskId, schema.assetTable.projectId, true)}`,
           workspaceArchived: sql<boolean>`${schema.workspaceTable.archivedAt} is not null`,
         })
         .from(schema.assetTable)
@@ -557,7 +564,16 @@ export function createApp() {
           schema.workspaceTable,
           eq(schema.projectTable.workspaceId, schema.workspaceTable.id),
         )
-        .where(eq(schema.assetTable.id, id))
+        .where(
+          and(
+            eq(schema.assetTable.id, id),
+            jiraTaskVisible(
+              schema.assetTable.taskId,
+              schema.assetTable.projectId,
+            ),
+            jiraCommentVisible(schema.assetTable.activityId),
+          ),
+        )
         .limit(1);
 
       if (!asset) {
@@ -814,6 +830,8 @@ export function createApp() {
   });
 
   const oauthApi = api.route("/oauth", oauth);
+  const jiraPairingApi = api.route("/jira/projects", jiraPairingRoutes);
+  const jiraConnectionApi = api.route("/jira/workspaces", jiraConnectionRoutes);
 
   const billingApi = api.route("/billing", billing);
   const projectApi = api.route("/project", project);
@@ -1018,6 +1036,8 @@ export function createApp() {
     workspaceApi,
     customFieldApi,
     importApi,
+    jiraPairingApi,
+    jiraConnectionApi,
     oauthApi,
   };
 }
@@ -1086,6 +1106,7 @@ export async function startServer(
 
   injectWebSocket(server);
   const stopWebhookWorker = startWebhookWorker();
+  const stopJiraWorker = startJiraWorker();
 
   const gracefulShutdown = async () => {
     if (shuttingDown) return;
@@ -1093,7 +1114,7 @@ export async function startServer(
 
     console.log("🛑 Shutting down gracefully...");
     shutdownScheduler();
-    await stopWebhookWorker();
+    await Promise.all([stopWebhookWorker(), stopJiraWorker()]);
     await shutdownWebSocketAdapter();
     server.close();
     const [, signInEmailsDrained] = await Promise.all([
@@ -1153,6 +1174,8 @@ const {
   workspaceApi,
   customFieldApi,
   importApi,
+  jiraPairingApi,
+  jiraConnectionApi,
   oauthApi,
 } = createdApp;
 
@@ -1200,6 +1223,8 @@ export type AppType =
   | typeof adminApi
   | typeof publicProjectApi
   | typeof invitationPublicApi
+  | typeof jiraPairingApi
+  | typeof jiraConnectionApi
   | typeof oauthApi;
 
 export default app;

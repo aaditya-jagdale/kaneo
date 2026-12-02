@@ -2,7 +2,10 @@ import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { withLockedTask } from "./with-locked-task";
 import { taskTable } from "../../database/schema";
-import { publishTaskMutation } from "./task-mutation-effects";
+import {
+  publishTaskMutation,
+  recordTaskMutation,
+} from "./task-mutation-effects";
 import {
   assertAssignableUser,
   getProjectWorkspaceId,
@@ -46,6 +49,12 @@ async function updateTaskAssignee({
         });
       }
 
+      await recordTaskMutation(
+        tx,
+        existingTask,
+        { userId: nextAssigneeId },
+        currentUserId,
+      );
       return updatedTask;
     },
   );

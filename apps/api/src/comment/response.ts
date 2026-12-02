@@ -4,7 +4,7 @@ export const commentSchema = z
   .object({
     id: z.string(),
     taskId: z.string(),
-    userId: z.string(),
+    userId: z.string().nullable(),
     content: z.string(),
     createdAt: responseTimestamp,
     updatedAt: responseTimestamp,

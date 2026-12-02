@@ -8,6 +8,7 @@ import {
   userTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { enqueueJiraCommentPush } from "../../jira-sync/enqueue-comment-push";
 import createNotification from "../../notification/controllers/create-notification";
 import { parseMentionIds } from "../../utils/parse-mentions";
 
@@ -17,21 +18,34 @@ async function createComment(
   content: string,
   external?: { userName: string; source: string },
 ) {
-  const [activity] = await db
-    .insert(activityTable)
-    .values({
-      taskId,
-      type: "comment",
-      userId,
-      content,
-      ...(external
-        ? {
-            externalUserName: external.userName,
-            externalSource: external.source,
-          }
-        : {}),
-    })
-    .returning();
+  const activity = await db.transaction(async (tx) => {
+    if (!external) {
+      // Issue-link verification takes this lock before releasing queued comments.
+      await tx
+        .select({ id: taskTable.id })
+        .from(taskTable)
+        .where(eq(taskTable.id, taskId))
+        .for("no key update", { of: taskTable });
+    }
+    const [created] = await tx
+      .insert(activityTable)
+      .values({
+        taskId,
+        type: "comment",
+        userId,
+        content,
+        ...(external
+          ? {
+              externalUserName: external.userName,
+              externalSource: external.source,
+            }
+          : {}),
+      })
+      .returning();
+    if (created && !external)
+      await enqueueJiraCommentPush(tx, taskId, created.id);
+    return created;
+  });
 
   if (!activity) {
     throw new HTTPException(500, {

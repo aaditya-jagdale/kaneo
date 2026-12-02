@@ -1,3 +1,4 @@
+import { jiraTaskVisible } from "../../jira-sync/task-visibility";
 import { boundedTaskRead } from "../bounded-read";
 import { alias } from "drizzle-orm/pg-core";
 import { boardDescription, descriptionDeferred } from "../description-pages";
@@ -42,7 +43,12 @@ async function getTask(taskId: string, board = false, userId?: string) {
     })
     .from(taskTable)
     .leftJoin(userTable, eq(taskTable.userId, userTable.id))
-    .where(eq(taskTable.id, taskId))
+    .where(
+      and(
+        eq(taskTable.id, taskId),
+        jiraTaskVisible(taskTable.id, taskTable.projectId),
+      ),
+    )
     .limit(1);
 
   if (!task.length || !task[0]) {
@@ -64,6 +70,7 @@ async function getTask(taskId: string, board = false, userId?: string) {
         eq(taskRelationTable.targetTaskId, taskId),
         eq(taskRelationTable.relationType, "subtask"),
         eq(parent.projectId, result.projectId),
+        jiraTaskVisible(parent.id, parent.projectId),
       ),
     );
   const counts = await boundedTaskRead((tx) =>

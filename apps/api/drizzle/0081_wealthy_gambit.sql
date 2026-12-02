@@ -1,0 +1,1 @@
+ALTER TABLE "jira_project_sync" ADD COLUMN "last_webhook_at" timestamp;

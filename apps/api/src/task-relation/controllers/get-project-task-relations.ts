@@ -1,3 +1,4 @@
+import { jiraTaskVisible } from "../../jira-sync/task-visibility";
 import { and, eq, inArray } from "drizzle-orm";
 import db from "../../database";
 import { taskRelationTable, taskTable } from "../../database/schema";
@@ -15,7 +16,12 @@ async function getProjectTaskRelations(projectId: string) {
   const projectTaskIds = db
     .select({ id: taskTable.id })
     .from(taskTable)
-    .where(eq(taskTable.projectId, projectId));
+    .where(
+      and(
+        eq(taskTable.projectId, projectId),
+        jiraTaskVisible(taskTable.id, taskTable.projectId),
+      ),
+    );
 
   return db
     .select({

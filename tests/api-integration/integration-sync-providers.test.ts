@@ -25,7 +25,10 @@ import { gitlabPlugin } from "../../apps/api/src/plugins/gitlab";
 import { handleGitlabIssueOpened } from "../../apps/api/src/plugins/gitlab/webhooks/issue-opened";
 import { handleGitlabIssueClosed } from "../../apps/api/src/plugins/gitlab/webhooks/issue-closed";
 import { handleGitlabIssueReopened } from "../../apps/api/src/plugins/gitlab/webhooks/issue-reopened";
-import { registerPlugin } from "../../apps/api/src/plugins/registry";
+import {
+  broadcastTaskCreated,
+  registerPlugin,
+} from "../../apps/api/src/plugins/registry";
 import {
   reconcileProjectSync,
   reconcileTaskSync,
@@ -112,6 +115,34 @@ beforeAll(() => {
   registerPlugin(githubPlugin);
   registerPlugin(giteaPlugin);
   registerPlugin(gitlabPlugin);
+});
+
+it("does not dispatch Jira-owned project events to an active legacy provider", async () => {
+  const { assign, project, task } = await setup("github");
+  await assign();
+  await db.insert(schema.projectIssueProviderTable).values({
+    projectId: project.id,
+    provider: "jira",
+  });
+  const event = {
+    taskId: task.id,
+    projectId: project.id,
+    userId: "user",
+    title: task.title,
+    description: "",
+    priority: task.priority,
+    status: task.status,
+    number: task.number,
+  };
+  await broadcastTaskCreated(event);
+  expect(mocks.githubCreate).not.toHaveBeenCalled();
+
+  await db
+    .update(schema.projectIssueProviderTable)
+    .set({ provider: "github" })
+    .where(eq(schema.projectIssueProviderTable.projectId, project.id));
+  await broadcastTaskCreated(event);
+  expect(mocks.githubCreate).toHaveBeenCalledOnce();
 });
 beforeEach(async () => {
   await resetTestDatabase();

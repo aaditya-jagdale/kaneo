@@ -1,3 +1,5 @@
+import { JiraTaskAccess } from "@/components/task/jira-task-access";
+import { HttpError } from "@/lib/http-error";
 import { TaskShortcuts } from "@/components/task/task-shortcuts";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -33,6 +35,7 @@ function RouteComponent() {
     data: task,
     isLoading: isTaskLoading,
     isError: isTaskError,
+    error: taskError,
   } = useGetTask(taskId);
   const { data: project, isLoading: isProjectLoading } = useGetProject({
     id: projectId,
@@ -141,6 +144,15 @@ function RouteComponent() {
                 "The task you are looking for does not exist or has been deleted.",
             })}
           </p>
+          {project &&
+            taskError instanceof HttpError &&
+            taskError.status === 404 && (
+              <JiraTaskAccess
+                key={taskId}
+                projectId={projectId}
+                taskId={taskId}
+              />
+            )}
           <Button
             variant="outline"
             onClick={() =>

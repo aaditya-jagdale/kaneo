@@ -1,0 +1,55 @@
+---
+title: Jira Cloud
+description: Connect a Jira Cloud board to a Kaneo project and operate the sync on a self-hosted instance.
+---
+
+Each Jira Cloud board pairs with one Kaneo project. A Kaneo project can have one issue-sync provider. A project already syncing issues with GitHub, GitLab, or Gitea must release that connection before it can pair with Jira.
+
+On an existing instance, run `pnpm --filter @kaneo/api exec tsx scripts/list-issue-provider-conflicts.ts` from a Kaneo source checkout configured for that instance. The read-only command lists project IDs with multiple active issue providers. Use each project's integration settings to disconnect the providers it no longer needs before enabling Jira.
+
+## Configure the OAuth app
+
+Create an Atlassian OAuth 2.0 (3LO) app for each independently managed Kaneo instance. Keep its client secret on trusted API servers. For a private app, authorize the connection as the Atlassian account that owns the app so Jira can deliver dynamic webhooks. [Atlassian webhook registration requirements](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-webhooks/#api-rest-api-3-webhook-post)
+
+Set the following on the Kaneo API, with the same configuration on every replica.
+
+- `JIRA_OAUTH_CLIENT_ID` and `JIRA_OAUTH_CLIENT_SECRET` hold the Atlassian app credentials.
+- `JIRA_OAUTH_CALLBACK_URL` is the complete HTTPS URL of the Kaneo workspace general settings page, ending in `/dashboard/settings/workspace/general`. Register the exact URL in the app.
+- `JIRA_WEBHOOK_ORIGIN` is the public HTTPS origin of the Kaneo API, with no path prefix. It can be the same origin as the web app.
+- `JIRA_WEBHOOK_SECRET` is an independent, randomly generated secret for binding callbacks to registrations.
+- `NOTIFICATION_SECRET_ENCRYPTION_KEY` encrypts the stored Jira access and refresh tokens.
+
+The client secret, webhook secret, and encryption key support the corresponding `_FILE` variables. Route `/api/jira/webhooks/*` to the API over public HTTPS with a trusted certificate. Exclude these paths from access logs, request tracing, and tunnel inspection. The callback path contains a secret value. [Atlassian webhook URL requirements](https://developer.atlassian.com/cloud/jira/platform/webhooks/)
+
+In development, the OAuth redirect can use a loopback HTTP address such as `http://localhost:5173/dashboard/settings/workspace/general`. Its origin must match `KANEO_CLIENT_URL` and the address used in your browser. Webhook delivery still requires a public HTTPS origin.
+
+Enable the Jira API scopes `read:jira-work`, `write:jira-work`, `read:jira-user`, `manage:jira-webhook`, `read:issue-details:jira`, and `read:project:jira`. Enable the Jira Software API scopes `read:board-scope:jira-software`, `read:board-scope.admin:jira-software`, and `write:board-scope:jira-software`. The consent request also includes `offline_access` so Kaneo can refresh credentials.
+
+## Authorize and pair
+
+1. Open **Settings → Workspace → General → Jira**. Enter the Jira Cloud site URL, authorize the Atlassian account, and select the corresponding site at consent.
+2. Open **Settings → Projects → your project → Integrations → Jira**. Select a board, the Jira project used for new issues, and an issue type. Or choose **Create a new Jira board** and enter an existing Jira project key. Kaneo creates a Kanban board with a private project filter and chooses a creatable standard issue type, preferring Task. An existing connection may need reauthorization after you add the board write scope.
+3. Review the import and export previews. Map Jira statuses to Kaneo columns and configure priority and assignee mappings. Approve both audiences before starting sync. Eligible Jira content can be read by the Kaneo project audience. Exported Kaneo tasks can be read by the Jira project audience.
+4. Check the pairing status. Kaneo waits for a verified Jira delivery before it imports eligible issues and exports existing Kaneo tasks in batches. If setup is waiting for its first delivery, update an eligible issue in the Jira board's scope to trigger an event.
+
+The connected account needs access to the board, its filter, and the Jira projects in the board's scope. It needs permission to create issues of the chosen type in the destination and to edit issues, transition statuses, and add comments for the corresponding sync actions. Issues with a Jira security level and restricted Jira comments are excluded. Kaneo pauses or rejects a scope it cannot verify. Jira Data Center remains available through the workspace import flow.
+
+Jira-linked tasks stay in their paired Kaneo project. Moving a card between columns in that project can request a Jira status transition.
+
+## Monitor and recover sync
+
+Project integration settings show bootstrap progress, pending job age, webhook delivery and expiry, repair status, expired visibility counts, and jobs needing review. **Refresh sync status** reads local health. **Repair Jira sync** explicitly checks the board to recover missed updates without a recurring Jira content scan.
+
+Kaneo hides cached Jira content when permission verification expires. The current maximum age is one hour. A project member can use **Verify Jira access** from a linked task's unavailable page. An admin can use repair to revalidate eligible content across the pairing. Content already delivered outside Kaneo cannot be recalled.
+
+A create operation with an uncertain outcome appears in the review list. Verify a candidate using its numeric Jira ID. Retry once only after reviewing the original attempt, because the request might already have created an issue. Discarding the job keeps its recovery history.
+
+Kaneo compares current Jira values before writing and reads them back afterward. A Jira edit between the comparison and the write can still race because Jira does not offer an atomic version check for these fields. If Kaneo cannot confirm the result, it can pause the operation for review.
+
+**Pause sync** keeps the board reservation and history. **Disconnect Jira** releases the board reservation and keeps link and job history. Both actions stop new sync work and queue webhook cleanup. A Jira request already sent can still finish.
+
+## Back up and restore
+
+Back up PostgreSQL and store the encryption key, callback secret, and Atlassian app credentials securely alongside your restore procedure. Restore the same configuration on all replicas. If the restored Jira refresh token has already been rotated or revoked, reauthorize in workspace settings and reapprove the pairing.
+
+To replace the webhook callback secret, resolve pending create reviews, pause the pairings, and confirm webhook cleanup before the change. Apply the new secret to every API replica, then reapprove each pairing and confirm delivery to the replacement registration.

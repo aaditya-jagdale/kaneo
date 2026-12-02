@@ -7,6 +7,7 @@ import {
   taskTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { tombstoneDeletedJiraTasks } from "../../jira-sync/tombstone-deleted-tasks";
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
 import getTask from "./get-task";
 
@@ -24,7 +25,7 @@ async function deleteTask(taskId: string, currentUserId: string) {
     )
     .execute();
 
-  const deletedTask = await db.transaction(async (tx) => {
+  const { deletedTask, tombstoned } = await db.transaction(async (tx) => {
     const [locked] = await tx
       .select({ id: taskTable.id, projectId: taskTable.projectId })
       .from(taskTable)
@@ -43,11 +44,12 @@ async function deleteTask(taskId: string, currentUserId: string) {
       tx,
       assets.map((asset) => asset.objectKey),
     );
-    const [deleted] = await tx
+    const tombstoned = await tombstoneDeletedJiraTasks(tx, [taskId]);
+    const [deletedTask] = await tx
       .delete(taskTable)
       .where(eq(taskTable.id, taskId))
       .returning();
-    return deleted;
+    return { deletedTask, tombstoned: tombstoned.has(taskId) };
   });
 
   if (!deletedTask) {
@@ -56,6 +58,11 @@ async function deleteTask(taskId: string, currentUserId: string) {
     });
   }
 
+  if (tombstoned)
+    await publishEvent("jira.visibility_expired", {
+      projectId: task.projectId,
+      hiddenTaskIds: [taskId],
+    });
   await publishEvent("task.deleted", {
     taskId: task.id,
     projectId: task.projectId,

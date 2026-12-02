@@ -1,3 +1,5 @@
+import { jiraCommentVisible } from "../../jira-sync/comment-visibility";
+import { jiraTaskVisible } from "../../jira-sync/task-visibility";
 import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import db from "../../database";
 import {
@@ -204,6 +206,7 @@ async function globalSearch(params: SearchParams): Promise<{
           and(
             workspaceFilter,
             projectId ? eq(taskTable.projectId, projectId) : undefined,
+            jiraTaskVisible(taskTable.id, taskTable.projectId),
             // A project key may hold `_`, which `ilike` reads as "any one
             // character", so `DE_-23` would also match a task in `DEP` and the
             // `limit(1)` below would pick whichever came back first. Escaping
@@ -272,6 +275,7 @@ async function globalSearch(params: SearchParams): Promise<{
         and(
           workspaceFilter,
           projectId ? eq(taskTable.projectId, projectId) : undefined,
+          jiraTaskVisible(taskTable.id, taskTable.projectId),
           or(
             ilike(taskTable.title, searchPattern),
             ilike(taskTable.description, searchPattern),
@@ -442,6 +446,8 @@ async function globalSearch(params: SearchParams): Promise<{
       .where(
         and(
           workspaceFilter,
+          jiraTaskVisible(taskTable.id, taskTable.projectId),
+          jiraCommentVisible(activityTable.id),
           projectId ? eq(taskTable.projectId, projectId) : undefined,
           or(
             ilike(searchableActivityText, searchPattern),

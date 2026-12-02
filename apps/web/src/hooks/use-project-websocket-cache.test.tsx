@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   client: {
     getQueryCache: () => ({
       findAll: () => [],
+      getAll: () => [],
       subscribe: (listener: unknown) => {
         mocks.subscribe(listener);
         return () => {};
@@ -27,6 +28,8 @@ const mocks = vi.hoisted(() => ({
     setQueriesData: vi.fn(),
     getQueriesData: vi.fn().mockReturnValue([]),
     invalidateQueries: vi.fn(),
+    resetQueries: vi.fn(),
+    removeQueries: vi.fn(),
     cancelQueries: vi.fn().mockResolvedValue(undefined),
   },
 }));
@@ -92,6 +95,47 @@ afterEach(() => {
 });
 
 describe("board realtime races", () => {
+  it("evicts project caches when Jira quarantines a pairing", () => {
+    mocks.client.removeQueries.mockClear();
+    mocks.client.resetQueries.mockClear();
+    renderHook(() => useProjectWebSocket("p"));
+    Socket.current.message("JIRA_PROJECT_QUARANTINED", { projectId: "other" });
+    expect(mocks.client.removeQueries).not.toHaveBeenCalled();
+    Socket.current.message("JIRA_PROJECT_QUARANTINED", {});
+    expect(mocks.client.removeQueries).toHaveBeenCalledWith({
+      predicate: expect.any(Function),
+    });
+    expect(mocks.client.resetQueries).toHaveBeenCalledWith({
+      queryKey: ["workspace-activity"],
+    });
+  });
+  it("evicts a Jira task from the board and resets its detail caches on expiry", () => {
+    mocks.client.resetQueries.mockClear();
+    renderHook(() => useProjectWebSocket("p"));
+    Socket.current.message("JIRA_VISIBILITY_EXPIRED", {
+      hiddenTaskIds: ["a"],
+      projectId: "other",
+    });
+    expect(mocks.client.resetQueries).not.toHaveBeenCalled();
+    Socket.current.message("JIRA_VISIBILITY_EXPIRED", { hiddenTaskIds: ["a"] });
+    expect(mocks.board).toMatchObject({
+      columns: [{ tasks: [] }, { tasks: [] }],
+    });
+    expect(mocks.client.resetQueries).toHaveBeenCalledWith({
+      queryKey: ["task", "a"],
+    });
+    expect(mocks.client.resetQueries).toHaveBeenCalledWith({
+      queryKey: ["comments", "a"],
+    });
+    expect(mocks.client.resetQueries).toHaveBeenCalledWith({
+      queryKey: ["labels", "a"],
+    });
+    expect(mocks.client.setQueriesData).toHaveBeenCalledWith(
+      { queryKey: ["labels"] },
+      expect.any(Function),
+    );
+  });
+
   it("clears a completed task's repeat rule and refreshes for its successor", async () => {
     const recurrence = { frequency: "weekly", interval: 1, timeZone: "UTC" };
     mocks.board = {
@@ -243,7 +287,13 @@ it("preserves distinct task effects across pagination and a disconnect before re
     });
     renderHook(() => useProjectWebSocket("p"));
     Socket.current.message("COMMENT_UPDATED", { taskId: "a" });
-    Socket.current.message("TASK_LABEL_UPDATED", { taskId: "a" });
+    Socket.current.message("TASK_LABEL_UPDATED", {
+      taskId: "a",
+      workspaceId: "w",
+    });
+    expect(mocks.client.invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ["labels", "w"],
+    });
     mocks.client.getQueryState.mockReturnValue({ fetchStatus: "idle" });
     mocks.subscribe.mock.calls[0][0]({
       query: { queryKey: ["tasks", "p"], state: { fetchStatus: "idle" } },

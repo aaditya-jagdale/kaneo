@@ -1,3 +1,4 @@
+import { jiraTaskVisible } from "../jira-sync/task-visibility";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { projectTable, taskRelationTable, taskTable } from "../database/schema";
 import { projectAccessCondition } from "../project-access/project-access-condition";
@@ -33,6 +34,7 @@ export async function getSubtaskCounts(
         inArray(taskRelationTable.sourceTaskId, taskIds),
         eq(taskRelationTable.relationType, "subtask"),
         eq(projectTable.workspaceId, workspaceId),
+        jiraTaskVisible(taskTable.id, taskTable.projectId, publicOnly),
         publicOnly ? eq(projectTable.isPublic, true) : undefined,
         userId ? projectAccessCondition(userId, projectTable.id) : undefined,
       ),

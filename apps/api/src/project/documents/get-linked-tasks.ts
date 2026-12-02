@@ -1,3 +1,4 @@
+import { jiraTaskVisible } from "../../jira-sync/task-visibility";
 import { and, eq, like, or, asc } from "drizzle-orm";
 import db from "../../database";
 import { taskTable } from "../../database/schema";
@@ -24,6 +25,7 @@ export async function getLinkedTasks(
     .where(
       and(
         eq(taskTable.projectId, projectId),
+        jiraTaskVisible(taskTable.id, taskTable.projectId),
         or(
           document.taskId ? eq(taskTable.id, document.taskId) : undefined,
           like(

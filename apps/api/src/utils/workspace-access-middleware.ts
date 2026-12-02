@@ -1,3 +1,5 @@
+import { jiraTaskVisible } from "../jira-sync/task-visibility";
+import { jiraCommentVisible } from "../jira-sync/comment-visibility";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Context, Next } from "hono";
 import { HTTPException } from "hono/http-exception";
@@ -116,6 +118,10 @@ export function workspaceAccessMiddleware(
               .select({
                 workspaceId: schema.projectTable.workspaceId,
                 projectId: schema.projectTable.id,
+                jiraVisible: jiraTaskVisible(
+                  schema.taskTable.id,
+                  schema.taskTable.projectId,
+                ).mapWith(Boolean),
               })
               .from(schema.taskTable)
               .innerJoin(
@@ -123,6 +129,9 @@ export function workspaceAccessMiddleware(
                 eq(schema.taskTable.projectId, schema.projectTable.id),
               )
               .where(inArray(schema.taskTable.id, taskIds));
+            if (tasks.some((task) => !task.jiraVisible)) {
+              throw new HTTPException(404, { message: notFoundMessage });
+            }
             const workspaceIds = [
               ...new Set(tasks.map((task) => task.workspaceId)),
             ];
@@ -193,7 +202,12 @@ async function lookupScope(
           schema.projectTable,
           eq(schema.taskTable.projectId, schema.projectTable.id),
         )
-        .where(eq(schema.taskTable.id, id))
+        .where(
+          and(
+            eq(schema.taskTable.id, id),
+            jiraTaskVisible(schema.taskTable.id, schema.taskTable.projectId),
+          ),
+        )
         .limit(1);
       return task ?? null;
     }
@@ -215,7 +229,12 @@ async function lookupScope(
           schema.projectTable,
           eq(schema.taskTable.projectId, schema.projectTable.id),
         )
-        .where(eq(schema.labelTable.id, id))
+        .where(
+          and(
+            eq(schema.labelTable.id, id),
+            jiraTaskVisible(schema.taskTable.id, schema.taskTable.projectId),
+          ),
+        )
         .limit(1);
       const labelOutsideTaskWorkspace =
         label?.taskId && label.taskWorkspaceId !== label.workspaceId;
@@ -241,7 +260,12 @@ async function lookupScope(
           schema.projectTable,
           eq(schema.taskTable.projectId, schema.projectTable.id),
         )
-        .where(eq(schema.timeEntryTable.id, id))
+        .where(
+          and(
+            eq(schema.timeEntryTable.id, id),
+            jiraTaskVisible(schema.taskTable.id, schema.taskTable.projectId),
+          ),
+        )
         .limit(1);
       return timeEntry ?? null;
     }
@@ -261,7 +285,13 @@ async function lookupScope(
           schema.projectTable,
           eq(schema.taskTable.projectId, schema.projectTable.id),
         )
-        .where(eq(schema.activityTable.id, id))
+        .where(
+          and(
+            eq(schema.activityTable.id, id),
+            jiraTaskVisible(schema.taskTable.id, schema.taskTable.projectId),
+            jiraCommentVisible(schema.activityTable.id),
+          ),
+        )
         .limit(1);
       return activity ?? null;
     }
@@ -285,6 +315,8 @@ async function lookupScope(
           and(
             eq(schema.activityTable.id, id),
             eq(schema.activityTable.type, "comment"),
+            jiraTaskVisible(schema.taskTable.id, schema.taskTable.projectId),
+            jiraCommentVisible(schema.activityTable.id),
           ),
         )
         .limit(1);

@@ -1,3 +1,4 @@
+import { jiraTaskVisible } from "../../jira-sync/task-visibility";
 import { and, eq, inArray, or } from "drizzle-orm";
 import db from "../../database";
 import {
@@ -70,6 +71,7 @@ async function getTaskRelations(
       .where(
         and(
           inArray(taskTable.id, [...taskIds]),
+          jiraTaskVisible(taskTable.id, taskTable.projectId),
           eq(projectTable.workspaceId, workspaceId),
           projectAccessCondition(userId, projectTable.id),
         ),

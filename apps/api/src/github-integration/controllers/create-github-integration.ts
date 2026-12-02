@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import * as v from "valibot";
 import db from "../../database";
+import { reserveIssueProvider } from "../../integrations/issue-provider-ownership";
 import { integrationTable, projectTable } from "../../database/schema";
 import {
   defaultGitHubConfig,
@@ -72,25 +73,28 @@ async function createGithubIntegration({
   const config = { ...defaultGitHubConfig, ...previousConfig, ...binding };
 
   if (existingIntegration) {
-    const [updatedIntegration] = await db
-      .update(integrationTable)
-      .set({
-        config: JSON.stringify(config),
-        isActive: true,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(integrationTable.id, existingIntegration.id),
-          eq(integrationTable.config, existingIntegration.config),
-        ),
-      )
-      .returning();
-
-    if (!updatedIntegration)
-      throw new HTTPException(409, {
-        message: "GitHub integration changed; refresh before reconnecting",
-      });
+    const updatedIntegration = await db.transaction(async (tx) => {
+      await reserveIssueProvider(tx, projectId, "github");
+      const [row] = await tx
+        .update(integrationTable)
+        .set({
+          config: JSON.stringify(config),
+          isActive: true,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(integrationTable.id, existingIntegration.id),
+            eq(integrationTable.config, existingIntegration.config),
+          ),
+        )
+        .returning();
+      if (!row)
+        throw new HTTPException(409, {
+          message: "GitHub integration changed; refresh before reconnecting",
+        });
+      return row;
+    });
 
     return {
       id: updatedIntegration.id,
@@ -105,15 +109,18 @@ async function createGithubIntegration({
     };
   }
 
-  const [newIntegration] = await db
-    .insert(integrationTable)
-    .values({
-      projectId,
-      type: "github",
-      config: JSON.stringify(config),
-      isActive: true,
-    })
-    .returning();
+  const [newIntegration] = await db.transaction(async (tx) => {
+    await reserveIssueProvider(tx, projectId, "github");
+    return tx
+      .insert(integrationTable)
+      .values({
+        projectId,
+        type: "github",
+        config: JSON.stringify(config),
+        isActive: true,
+      })
+      .returning();
+  });
 
   return {
     id: newIntegration?.id,

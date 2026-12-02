@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { columnTable, projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { enqueueJiraIssueFields } from "../../jira-sync/enqueue-issue-fields";
 import { assertValidTaskStatus } from "../validate-task-fields";
 import { assertTaskPosition } from "./next-task-position";
 import { publishTaskMutation } from "./task-mutation-effects";
@@ -48,6 +49,7 @@ export default async function reorderTasks(
       .select({
         id: taskTable.id,
         status: taskTable.status,
+        columnId: taskTable.columnId,
         position: taskTable.position,
       })
       .from(taskTable)
@@ -120,6 +122,7 @@ export default async function reorderTasks(
         id: taskTable.id,
         position: taskTable.position,
         status: taskTable.status,
+        columnId: taskTable.columnId,
         projectId: taskTable.projectId,
         title: taskTable.title,
         userId: taskTable.userId,
@@ -128,6 +131,15 @@ export default async function reorderTasks(
       throw new HTTPException(409, {
         message: "Task changed projects; retry the move",
       });
+    const priorById = new Map(before.map((task) => [task.id, task]));
+    for (const updated of after) {
+      const prior = priorById.get(updated.id)!;
+      if (
+        prior.status !== updated.status ||
+        prior.columnId !== updated.columnId
+      )
+        await enqueueJiraIssueFields(tx, updated.id, projectId, ["status"]);
+    }
     return { before, after };
   });
   const beforeById = new Map(before.map((task) => [task.id, task]));

@@ -104,6 +104,12 @@ export function useProjectWebSocket(projectId: string) {
         });
       }
       if (message.type === "PROJECT_UPDATED") {
+        queryClient.invalidateQueries({
+          queryKey: ["jira-project-pairing", projectId],
+        });
+        queryClient.invalidateQueries({
+          queryKey: ["jira-pairing-reviews", projectId],
+        });
         queryClient.invalidateQueries({ queryKey: ["projects"] });
         queryClient.invalidateQueries({ queryKey: ["labels"] });
         queryClient.invalidateQueries({ queryKey: ["columns", projectId] });
@@ -216,6 +222,98 @@ export function useProjectWebSocket(projectId: string) {
         if (disposed || activeSocket !== ws) return;
         try {
           const message = JSON.parse(event.data);
+
+          if (
+            message.type === "TASK_LABEL_UPDATED" &&
+            typeof message.workspaceId === "string"
+          ) {
+            void queryClient.invalidateQueries({
+              queryKey: ["labels", message.workspaceId],
+            });
+          }
+          if (message.type === "JIRA_PROJECT_QUARANTINED") {
+            if (message.projectId !== projectId) return;
+            pendingMessages.clear();
+            for (const versions of [
+              taskVersions,
+              titleVersions,
+              parentCountVersions,
+            ])
+              for (const [id, version] of versions)
+                versions.set(id, version + 1);
+            markBoardCacheChanged(queryClient, projectId);
+            evictProjectCache(queryClient, projectId);
+            for (const key of [
+              ["assigned-tasks"],
+              ["notifications"],
+              ["workspace-activity"],
+              ["search"],
+              ["task"],
+              ["comments"],
+              ["activities"],
+              ["external-links"],
+              ["task-relations"],
+              ["labels"],
+            ]) {
+              void queryClient.resetQueries({ queryKey: key });
+            }
+            return;
+          }
+          if (message.type === "JIRA_VISIBILITY_EXPIRED") {
+            if (
+              message.projectId !== projectId ||
+              !Array.isArray(message.hiddenTaskIds)
+            )
+              return;
+            const ids = message.hiddenTaskIds.filter(
+              (id: unknown): id is string => typeof id === "string",
+            );
+            const hidden = new Set(ids);
+            queryClient.setQueriesData<Array<{ taskId?: string | null }>>(
+              { queryKey: ["labels"] },
+              (labels) =>
+                labels?.filter(({ taskId }) => !taskId || !hidden.has(taskId)),
+            );
+            for (const id of ids) {
+              taskVersions.set(id, (taskVersions.get(id) ?? 0) + 1);
+              titleVersions.set(id, (titleVersions.get(id) ?? 0) + 1);
+              markBoardCacheChanged(queryClient, projectId, id);
+              for (const key of [
+                "task",
+                "activities",
+                "comments",
+                "labels",
+                "external-links",
+                "task-relations",
+              ]) {
+                void queryClient.resetQueries({ queryKey: [key, id] });
+              }
+            }
+            queryClient.setQueryData<ProjectWithTasks>(
+              ["tasks", projectId],
+              (board) =>
+                ids.reduce(
+                  (current: ProjectWithTasks | undefined, id: string) =>
+                    current
+                      ? (patchBoardTask(current, id) ?? current)
+                      : current,
+                  board,
+                ),
+            );
+            for (const key of [
+              ["tasks", projectId],
+              ["projects"],
+              ["assigned-tasks"],
+              ["notifications"],
+              ["workspace-activity"],
+              ["search"],
+              ["project-documents", projectId],
+              ["task-relations"],
+            ]) {
+              void queryClient.invalidateQueries({ queryKey: key });
+            }
+            return;
+          }
 
           if (message.type === "PROJECT_MEMBERS_UPDATED") {
             void queryClient.invalidateQueries({

@@ -1,0 +1,1 @@
+ALTER TABLE "jira_issue_link" ADD COLUMN "field_revisions" jsonb DEFAULT '{}'::jsonb NOT NULL;

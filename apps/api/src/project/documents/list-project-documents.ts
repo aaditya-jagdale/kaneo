@@ -1,6 +1,8 @@
 import { and, desc, eq, inArray, or } from "drizzle-orm";
 import db from "../../database";
 import { assetTable, taskTable } from "../../database/schema";
+import { jiraCommentVisible } from "../../jira-sync/comment-visibility";
+import { jiraTaskVisible } from "../../jira-sync/task-visibility";
 
 export async function listProjectDocuments(projectId: string, page: number) {
   const rows = await db
@@ -29,6 +31,8 @@ export async function listProjectDocuments(projectId: string, page: number) {
           and(
             eq(taskTable.projectId, projectId),
             inArray(assetTable.surface, ["description", "comment"]),
+            jiraTaskVisible(taskTable.id, taskTable.projectId),
+            jiraCommentVisible(assetTable.activityId),
           ),
         ),
       ),

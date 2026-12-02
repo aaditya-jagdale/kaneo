@@ -1,4 +1,7 @@
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { enqueueJiraIssueFields } from "../../jira-sync/enqueue-issue-fields";
+import { jiraManagedLabel } from "../../jira-sync/label-names";
+import { lockLabelTasks } from "../lock-label-tasks";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { labelTable, projectTable, taskTable } from "../../database/schema";
@@ -23,6 +26,31 @@ async function updateLabel(id: string, name: string, color: string) {
         message: "This label is being deleted; resume its deletion instead",
       });
 
+    const syncName =
+      label.name !== name &&
+      (jiraManagedLabel(label.name) || jiraManagedLabel(name));
+    const tasks = !syncName
+      ? []
+      : label.taskId
+        ? [{ taskId: label.taskId }]
+        : label.workspaceId
+          ? await tx
+              .select({ taskId: labelTable.taskId })
+              .from(labelTable)
+              .where(
+                and(
+                  eq(labelTable.workspaceId, label.workspaceId),
+                  eq(labelTable.name, label.name),
+                  isNotNull(labelTable.taskId),
+                ),
+              )
+          : [];
+    const locked = syncName
+      ? await lockLabelTasks(
+          tx,
+          tasks.flatMap(({ taskId }) => taskId ?? []),
+        )
+      : [];
     const [updatedLabel] = await tx
       .update(labelTable)
       .set({ name, color })
@@ -35,7 +63,7 @@ async function updateLabel(id: string, name: string, color: string) {
     // If this is a workspace-level label, cascade the changes to all
     // task-level copies so existing label assignments reflect the new color/name
     if (!label.taskId && label.workspaceId) {
-      await tx
+      const copies = await tx
         .update(labelTable)
         .set({ name, color })
         .where(
@@ -44,7 +72,15 @@ async function updateLabel(id: string, name: string, color: string) {
             eq(labelTable.name, label.name),
             isNotNull(labelTable.taskId),
           ),
-        );
+        )
+        .returning({ taskId: labelTable.taskId });
+      if (syncName) {
+        const lockedIds = new Set(locked.map(({ id }) => id));
+        if (copies.some(({ taskId }) => !taskId || !lockedIds.has(taskId)))
+          throw new HTTPException(409, {
+            message: "Label assignments changed; retry the rename",
+          });
+      }
     }
 
     // Workspace labels appear in every board's choices, including unassigned
@@ -71,6 +107,8 @@ async function updateLabel(id: string, name: string, color: string) {
                 eq(projectTable.workspaceId, label.workspaceId ?? ""),
               ),
             );
+    for (const task of locked)
+      await enqueueJiraIssueFields(tx, task.id, task.projectId, ["labels"]);
     return { updatedLabel, projects, original: label };
   });
   for (const { projectId } of result.projects) {

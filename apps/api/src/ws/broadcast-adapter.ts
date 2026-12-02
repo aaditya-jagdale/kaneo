@@ -2,6 +2,8 @@ export type ProjectBroadcastMessage = {
   type: string;
   projectId: string;
   taskId?: string;
+  workspaceId?: string;
+  hiddenTaskIds?: string[];
   tasks?: Array<{ id: string; position: number; status?: string }>;
   sourceTaskId?: string;
   targetTaskId?: string;

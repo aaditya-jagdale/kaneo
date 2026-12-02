@@ -1,6 +1,8 @@
-import { and, asc, eq, isNotNull } from "drizzle-orm";
+import { jiraCommentVisible } from "../../jira-sync/comment-visibility";
+import { jiraTaskVisible } from "../../jira-sync/task-visibility";
+import { and, asc, eq, isNotNull, or } from "drizzle-orm";
 import db from "../../database";
-import { activityTable, userTable } from "../../database/schema";
+import { activityTable, taskTable, userTable } from "../../database/schema";
 
 async function getComments(taskId: string) {
   const comments = await db
@@ -13,14 +15,18 @@ async function getComments(taskId: string) {
       updatedAt: activityTable.updatedAt,
       userName: userTable.name,
       userImage: userTable.image,
+      externalUserName: activityTable.externalUserName,
     })
     .from(activityTable)
-    .innerJoin(userTable, eq(activityTable.userId, userTable.id))
+    .innerJoin(taskTable, eq(activityTable.taskId, taskTable.id))
+    .leftJoin(userTable, eq(activityTable.userId, userTable.id))
     .where(
       and(
         eq(activityTable.taskId, taskId),
         eq(activityTable.type, "comment"),
-        isNotNull(activityTable.userId),
+        jiraTaskVisible(taskTable.id, taskTable.projectId),
+        jiraCommentVisible(activityTable.id),
+        or(isNotNull(userTable.id), eq(activityTable.externalSource, "jira")),
         isNotNull(activityTable.content),
       ),
     )
@@ -34,7 +40,7 @@ async function getComments(taskId: string) {
     createdAt: c.createdAt,
     updatedAt: c.updatedAt,
     user: {
-      name: c.userName,
+      name: c.userName ?? c.externalUserName ?? "Jira",
       image: c.userImage,
     },
   }));

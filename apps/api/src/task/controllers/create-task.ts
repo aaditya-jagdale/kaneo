@@ -18,6 +18,7 @@ import {
   readOptions,
 } from "../../custom-field/choice-options";
 import { publishEvent } from "../../events";
+import { enqueueJiraIssueCreate } from "../../jira-sync/enqueue-issue-create";
 import {
   assertAssignableUser,
   getProjectWorkspaceId,
@@ -235,6 +236,7 @@ async function createTask({
       );
     }
 
+    if (task) await enqueueJiraIssueCreate(tx, task);
     return task;
   });
 

@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vite-plus/test";
 import { resolveGithubPrivateKey } from "../../../../../apps/api/src/plugins/github/utils/github-app";
 
 const PEM = [
@@ -15,9 +22,12 @@ describe("resolveGithubPrivateKey", () => {
   beforeEach(() => {
     delete process.env.GITHUB_PRIVATE_KEY;
     delete process.env.GITHUB_PRIVATE_KEY_BASE64;
+    vi.stubEnv("GITHUB_PRIVATE_KEY_FILE", undefined);
+    vi.stubEnv("GITHUB_PRIVATE_KEY_BASE64_FILE", undefined);
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     if (originalKey === undefined) {
       delete process.env.GITHUB_PRIVATE_KEY;
     } else {
@@ -31,7 +41,7 @@ describe("resolveGithubPrivateKey", () => {
   });
 
   it("returns an empty string when nothing is set", () => {
-    expect(resolveGithubPrivateKey()).toBe("");
+    expect(resolveGithubPrivateKey() === "").toBe(true);
   });
 
   it("returns the raw value when GITHUB_PRIVATE_KEY is real multi-line PEM", () => {

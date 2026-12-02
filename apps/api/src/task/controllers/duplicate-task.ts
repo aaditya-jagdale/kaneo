@@ -14,6 +14,7 @@ import {
   userTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { enqueueJiraIssueCreate } from "../../jira-sync/enqueue-issue-create";
 import { projectAccessCondition } from "../../project-access/project-access-condition";
 import { contentReferencesAsset } from "../../storage/cleanup-assets";
 import { copyTaskAssetObject, deleteS3Object } from "../../storage/s3";
@@ -435,6 +436,7 @@ async function duplicateTask({
               .returning()
           : [];
 
+      await enqueueJiraIssueCreate(tx, task);
       return { task, relations };
     });
   } catch (error) {

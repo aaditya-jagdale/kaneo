@@ -7,6 +7,8 @@ import {
   userTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { enqueueJiraIssueFields } from "../../jira-sync/enqueue-issue-fields";
+import { jiraDueDay, type JiraIssueField } from "../../jira-sync/issue-fields";
 import createNotification from "../../notification/controllers/create-notification";
 import { deleteOrphanedAssets } from "../../storage/cleanup-assets";
 import { getSubtaskParentProjects } from "../get-subtask-parent-projects";
@@ -17,7 +19,13 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Changes = Partial<
   Pick<
     Task,
-    "title" | "status" | "priority" | "description" | "userId" | "dueDate"
+    | "title"
+    | "status"
+    | "columnId"
+    | "priority"
+    | "description"
+    | "userId"
+    | "dueDate"
   >
 >;
 export type TaskBefore = Pick<
@@ -27,10 +35,26 @@ export type TaskBefore = Pick<
 
 export async function recordTaskMutation(
   tx: Transaction,
-  before: TaskBefore,
+  before: Pick<
+    TaskBefore,
+    "id" | "projectId" | "title" | "dueDate" | "description"
+  > &
+    Partial<Pick<TaskBefore, "columnId" | "status" | "priority" | "userId">>,
   changes: Changes,
   userId?: string,
+  origin: "kaneo" | "jira" = "kaneo",
 ) {
+  const jiraFields: (JiraIssueField | "status")[] = [];
+  if (changes.userId !== undefined && changes.userId !== before.userId)
+    jiraFields.push("assignee");
+  if (changes.priority !== undefined && changes.priority !== before.priority)
+    jiraFields.push("priority");
+  if (
+    changes.status !== undefined &&
+    (before.status !== changes.status ||
+      (changes.columnId !== undefined && before.columnId !== changes.columnId))
+  )
+    jiraFields.push("status");
   if (changes.title !== undefined && before.title !== changes.title) {
     await tx.insert(activityTable).values({
       taskId: before.id,
@@ -39,7 +63,13 @@ export async function recordTaskMutation(
       content: null,
       eventData: { oldTitle: before.title, newTitle: changes.title },
     });
+    jiraFields.push("title");
   }
+  if (
+    changes.description !== undefined &&
+    before.description !== changes.description
+  )
+    jiraFields.push("description");
   if (
     changes.dueDate !== undefined &&
     before.dueDate?.getTime() !== changes.dueDate?.getTime()
@@ -47,7 +77,11 @@ export async function recordTaskMutation(
     await tx
       .delete(taskReminderSentTable)
       .where(eq(taskReminderSentTable.taskId, before.id));
+    if (jiraDueDay(before.dueDate) !== jiraDueDay(changes.dueDate))
+      jiraFields.push("dueDate");
   }
+  if (origin === "kaneo")
+    await enqueueJiraIssueFields(tx, before.id, before.projectId, jiraFields);
 }
 
 export async function publishTaskMutation(
@@ -60,6 +94,7 @@ export async function publishTaskMutation(
     fields?: Array<keyof Changes>;
     assigneeName?: string | null;
     sourceIntegrationId?: string;
+    origin?: "jira";
   } = {},
 ) {
   const changed = (field: keyof Changes) =>
@@ -70,6 +105,7 @@ export async function publishTaskMutation(
     projectId: after.projectId,
     userId,
     title: after.title,
+    ...(options.origin && { origin: options.origin }),
     ...(options.sourceIntegrationId
       ? { sourceIntegrationId: options.sourceIntegrationId }
       : {}),
